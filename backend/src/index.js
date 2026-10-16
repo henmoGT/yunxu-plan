@@ -1,16 +1,159 @@
-import { statusAPI } from "./api/status.js";
+import { register } from "./api/register.js";
+import { login } from "./api/login.js";
+import { getAuthUser } from "./utils/auth.js";
+import { listUsers, grantPoints } from "./api/admin.js";
+import { getPoints } from "./api/points.js";
+import { analyzeData, adjustPlan, chatAssistant } from "./api/ai.js";
+
+function corsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  };
+}
+
+function json(data, init = {}) {
+  return Response.json(data, { headers: corsHeaders(), ...init });
+}
+
+function aiFailure(error) {
+  const message = error instanceof Error ? error.message : "AI 请求失败";
+  const status = message.includes("DEEPSEEK_API_KEY") ? 503 : 502;
+  console.error("AI 请求失败:", error);
+  return json({ success: false, message }, { status });
+}
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    if (url.pathname === "/api/status") {
-      return statusAPI();
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
-    return Response.json({
-      message: "Yunxu API",
-      path: url.pathname,
-    });
+    if (url.pathname === "/api/status") {
+      return json({ name: "云序计划", status: "running", version: "0.1.0" });
+    }
+
+    if (url.pathname === "/api/register" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const result = await register(body, env);
+        return json(result, { status: result.success ? 201 : 400 });
+      } catch (error) {
+        console.error("注册失败：", error);
+        return json({ success: false, message: "服务器暂时出错，请稍后重试" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/login" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const result = await login(body, env);
+        return json(result, { status: result.success ? 200 : 400 });
+      } catch (error) {
+        console.error("登录失败：", error);
+        return json({ success: false, message: "服务器暂时出错，请稍后重试" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/me" && request.method === "GET") {
+      try {
+        const user = await getAuthUser(request, env);
+        if (!user) {
+          return json({ success: false, message: "未登录或登录已失效" }, { status: 401 });
+        }
+        return json({ success: true, user });
+      } catch (error) {
+        console.error("获取用户信息失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/points" && request.method === "GET") {
+      try {
+        const user = await getAuthUser(request, env);
+        if (!user) {
+          return json({ success: false, message: "未登录或登录已失效" }, { status: 401 });
+        }
+        return json(await getPoints(env, user.id));
+      } catch (error) {
+        console.error("查询积分失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/ai/analyze" && request.method === "POST") {
+      const user = await getAuthUser(request, env);
+      if (!user) {
+        return json({ success: false, message: "未登录或登录已失效" }, { status: 401 });
+      }
+      try {
+        const body = await request.json();
+        const result = await analyzeData(env, body?.payload);
+        return json({ success: true, ...result });
+      } catch (error) {
+        return aiFailure(error);
+      }
+    }
+
+    if (url.pathname === "/api/ai/adjust" && request.method === "POST") {
+      const user = await getAuthUser(request, env);
+      if (!user) {
+        return json({ success: false, message: "未登录或登录已失效" }, { status: 401 });
+      }
+      try {
+        const body = await request.json();
+        const result = await adjustPlan(env, body?.input);
+        return json({ success: true, ...result });
+      } catch (error) {
+        return aiFailure(error);
+      }
+    }
+
+    if (url.pathname === "/api/ai/chat" && request.method === "POST") {
+      const user = await getAuthUser(request, env);
+      if (!user) {
+        return json({ success: false, message: "未登录或登录已失效" }, { status: 401 });
+      }
+      try {
+        const body = await request.json();
+        const result = await chatAssistant(env, body?.message, body?.context || {});
+        return json({ success: true, ...result });
+      } catch (error) {
+        return aiFailure(error);
+      }
+    }
+
+    if (url.pathname === "/api/admin/users" && request.method === "GET") {
+      try {
+        const admin = await getAuthUser(request, env);
+        if (!admin || admin.role !== "admin") {
+          return json({ success: false, message: "需要管理员身份" }, { status: 403 });
+        }
+        return json(await listUsers(env));
+      } catch (error) {
+        console.error("获取用户列表失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/admin/grant" && request.method === "POST") {
+      try {
+        const admin = await getAuthUser(request, env);
+        if (!admin || admin.role !== "admin") {
+          return json({ success: false, message: "需要管理员身份" }, { status: 403 });
+        }
+        const body = await request.json();
+        const result = await grantPoints(env, admin, body?.username, body?.amount, body?.reason);
+        return json(result, { status: result.status || 200 });
+      } catch (error) {
+        console.error("发放积分失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    return json({ message: "Yunxu API", path: url.pathname });
   },
 };

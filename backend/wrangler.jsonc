@@ -10,7 +10,18 @@
 	"observability": {
 		"enabled": true
 	},
-	"upload_source_maps": true
+	"upload_source_maps": true,
+	"d1_databases": [
+		{
+			"binding": "yunxu_db",
+			"database_name": "yunxu-db",
+			"database_id": "879c1cca-236f-4328-b373-616067c404ce"
+		}
+	],
+	"assets": {
+		"directory": "..",
+		"not_found_handling": "single-page-application"
+	}
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
