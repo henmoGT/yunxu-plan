@@ -91,7 +91,8 @@ export default {
       }
       try {
         const body = await request.json();
-        const result = await analyzeData(env, body?.payload);
+        const key = request.headers.get("x-deepseek-key") || undefined;
+        const result = await analyzeData(env, body?.payload, key);
         return json({ success: true, ...result });
       } catch (error) {
         return aiFailure(error);
@@ -105,7 +106,8 @@ export default {
       }
       try {
         const body = await request.json();
-        const result = await adjustPlan(env, body?.input);
+        const key = request.headers.get("x-deepseek-key") || undefined;
+        const result = await adjustPlan(env, body?.input, key);
         return json({ success: true, ...result });
       } catch (error) {
         return aiFailure(error);
@@ -119,7 +121,8 @@ export default {
       }
       try {
         const body = await request.json();
-        const result = await chatAssistant(env, body?.message, body?.context || {});
+        const key = request.headers.get("x-deepseek-key") || undefined;
+        const result = await chatAssistant(env, body?.message, body?.context || {}, key);
         return json({ success: true, ...result });
       } catch (error) {
         return aiFailure(error);

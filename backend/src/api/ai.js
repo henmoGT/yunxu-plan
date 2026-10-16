@@ -22,8 +22,8 @@ function parseJson(text) {
   return JSON.parse(raw.slice(start, end + 1));
 }
 
-async function deepseek(env, system, user) {
-  const apiKey = env.DEEPSEEK_API_KEY;
+async function deepseek(env, system, user, key) {
+  const apiKey = key || env.DEEPSEEK_API_KEY;
   if (!apiKey) {
     throw new Error("AI 服务未配置（缺少 DEEPSEEK_API_KEY）");
   }
@@ -67,8 +67,8 @@ async function deepseek(env, system, user) {
 }
 
 /** AI 数据整理与可视化：输入统计汇总，输出解读 */
-export async function analyzeData(env, payload) {
-  const out = await deepseek(env, ANALYZE_SYSTEM, "数据：" + JSON.stringify(payload));
+export async function analyzeData(env, payload, key) {
+  const out = await deepseek(env, ANALYZE_SYSTEM, "数据：" + JSON.stringify(payload), key);
   return {
     summary: String(out.summary || ""),
     findings: Array.isArray(out.findings)
@@ -82,8 +82,8 @@ export async function analyzeData(env, payload) {
 }
 
 /** AI 计划调整：根据目标、当前计划、执行情况给出调整 */
-export async function adjustPlan(env, input) {
-  const out = await deepseek(env, ADJUST_SYSTEM, "目标与计划与执行情况：" + JSON.stringify(input));
+export async function adjustPlan(env, input, key) {
+  const out = await deepseek(env, ADJUST_SYSTEM, "目标与计划与执行情况：" + JSON.stringify(input), key);
   return {
     summary: String(out.summary || ""),
     changes: Array.isArray(out.changes)
@@ -97,11 +97,12 @@ export async function adjustPlan(env, input) {
 }
 
 /** 内嵌 AI 问答 / 日程助手 */
-export async function chatAssistant(env, message, context) {
+export async function chatAssistant(env, message, context, key) {
   const out = await deepseek(
     env,
     CHAT_SYSTEM,
     `用户现有日程：${JSON.stringify(context)}\n<用户消息>${message}</用户消息>`,
+    key,
   );
   return {
     in_scope: out.in_scope === true,
