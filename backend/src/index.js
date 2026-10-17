@@ -2,7 +2,7 @@ import { register } from "./api/register.js";
 import { login } from "./api/login.js";
 import { getAuthUser } from "./utils/auth.js";
 import { listUsers, grantPoints } from "./api/admin.js";
-import { getPoints } from "./api/points.js";
+import { changePoints, getPoints } from "./api/points.js";
 import { analyzeData, adjustPlan, chatAssistant } from "./api/ai.js";
 
 function corsHeaders() {
@@ -84,6 +84,21 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/points/change" && request.method === "POST") {
+      const user = await getAuthUser(request, env);
+      if (!user) {
+        return json({ success: false, message: "未登录或登录已失效" }, { status: 401 });
+      }
+      try {
+        const body = await request.json();
+        const result = await changePoints(env, user.id, body?.amount, body?.reason);
+        return json(result, { status: result.status || 200 });
+      } catch (error) {
+        console.error("积分变动失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
     if (url.pathname === "/api/ai/analyze" && request.method === "POST") {
       const user = await getAuthUser(request, env);
       if (!user) {
@@ -157,6 +172,6 @@ export default {
       }
     }
 
-    return json({ message: "Yunxu API", path: url.pathname });
+    return json({ message: "Yunxu API", path: url.pathname }, { status: 404 });
   },
 };
