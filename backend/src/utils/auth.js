@@ -1,12 +1,14 @@
-﻿export async function getAuthUser(request, env) {
+export function getToken(request) {
   const authorization = request.headers.get("Authorization") || "";
   const match = authorization.match(/^Bearer\s+([a-f0-9]{64})$/i);
+  return match ? match[1] : null;
+}
 
-  if (!match) {
+export async function getAuthUser(request, env) {
+  const token = getToken(request);
+  if (!token) {
     return null;
   }
-
-  const token = match[1];
 
   const result = await env.yunxu_db
     .prepare(`
@@ -19,6 +21,7 @@
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token = ?
+        AND sessions.created_at > datetime('now', '-7 days')
     `)
     .bind(token)
     .first();

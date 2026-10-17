@@ -1,7 +1,7 @@
 import { register } from "./api/register.js";
 import { login } from "./api/login.js";
-import { getAuthUser } from "./utils/auth.js";
-import { listUsers, grantPoints } from "./api/admin.js";
+import { getAuthUser, getToken } from "./utils/auth.js";
+import { deleteUser, grantPoints, listUsers, setUserDisabled } from "./api/admin.js";
 import { changePoints, getPoints } from "./api/points.js";
 import { analyzeData, adjustPlan, chatAssistant } from "./api/ai.js";
 
@@ -67,6 +67,19 @@ export default {
         return json({ success: true, user });
       } catch (error) {
         console.error("获取用户信息失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/logout" && request.method === "POST") {
+      try {
+        const token = getToken(request);
+        if (token) {
+          await env.yunxu_db.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+        }
+        return json({ success: true });
+      } catch (error) {
+        console.error("退出登录失败", error);
         return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
       }
     }
@@ -168,6 +181,30 @@ export default {
         return json(result, { status: result.status || 200 });
       } catch (error) {
         console.error("发放积分失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    const adminUserMatch = url.pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
+    if (adminUserMatch) {
+      try {
+        const admin = await getAuthUser(request, env);
+        if (!admin || admin.role !== "admin") {
+          return json({ success: false, message: "需要管理员身份" }, { status: 403 });
+        }
+        const username = decodeURIComponent(adminUserMatch[1]);
+        if (request.method === "POST") {
+          const body = await request.json();
+          const result = await setUserDisabled(env, username, Boolean(body?.disabled));
+          return json(result, { status: result.status || 200 });
+        }
+        if (request.method === "DELETE") {
+          const result = await deleteUser(env, username);
+          return json(result, { status: result.status || 200 });
+        }
+        return json({ success: false, message: "不支持的请求方法" }, { status: 405 });
+      } catch (error) {
+        console.error("管理用户失败", error);
         return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
       }
     }

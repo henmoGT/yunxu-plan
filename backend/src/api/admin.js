@@ -55,3 +55,48 @@ export async function grantPoints(env, admin, targetUsername, amount, reason) {
     granted: amountNum,
   };
 }
+
+export async function setUserDisabled(env, username, disabled) {
+  const name = String(username || "").trim();
+  const target = await env.yunxu_db
+    .prepare("SELECT id, role FROM users WHERE username = ?")
+    .bind(name)
+    .first();
+
+  if (!target) {
+    return { success: false, message: "用户不存在", status: 404 };
+  }
+  if (target.role === "admin") {
+    return { success: false, message: "不能禁用管理员账号", status: 400 };
+  }
+
+  await env.yunxu_db
+    .prepare("UPDATE users SET disabled = ? WHERE id = ?")
+    .bind(disabled ? 1 : 0, target.id)
+    .run();
+
+  return { success: true, username: name, disabled: Boolean(disabled) };
+}
+
+export async function deleteUser(env, username) {
+  const name = String(username || "").trim();
+  const target = await env.yunxu_db
+    .prepare("SELECT id, role FROM users WHERE username = ?")
+    .bind(name)
+    .first();
+
+  if (!target) {
+    return { success: false, message: "用户不存在", status: 404 };
+  }
+  if (target.role === "admin") {
+    return { success: false, message: "不能删除管理员账号", status: 400 };
+  }
+
+  await env.yunxu_db.batch([
+    env.yunxu_db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id),
+    env.yunxu_db.prepare("DELETE FROM point_logs WHERE user_id = ?").bind(target.id),
+    env.yunxu_db.prepare("DELETE FROM users WHERE id = ?").bind(target.id),
+  ]);
+
+  return { success: true, username: name };
+}
