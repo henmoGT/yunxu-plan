@@ -155,7 +155,7 @@ function vStats(){
  const seg=`<div class="seg">${[['yesterday','昨天'],['7','近7天'],['30','近30天']].map(a=>`<button class="${statRange===a[0]?'on':''}" onclick="statRange='${a[0]}';render()">${a[1]}</button>`).join('')}</div>`;
  let h=`<h1>成长复盘</h1><div class="mut">只统计你的真实记录</div>`+seg;
  if(tot<3||allDone.length<1){
-  h+=`<div class="card empty">📭 数据不足：至少需要 3 个任务且完成过 1 个，才会生成统计。<br><button class="btn sm" style="margin-top:10px" onclick="demo()">加载示例数据（仅用于演示）</button></div>`;
+  h+=`<div class="card empty">📭 数据不足：至少需要 3 个任务且完成过 1 个，才会生成统计。<br><span class="mut">先去「计划」添加任务。</span></div>`;
  }else{
   const n=days.length,barW=n>14?6:20,gap=n>14?4:8,chartW=n*(barW+gap)+20;
   let bars='';
@@ -168,11 +168,10 @@ function vStats(){
   h+=`<div class="card"><b>${statRange==='yesterday'?'昨天':statRange==='30'?'近 30 天':'近 7 天'}完成率</b><div class="mut">${rangeDone.length} / ${rangeTasks.length} · ${Math.round(rate*100)}%</div><svg viewBox="0 0 ${chartW} 124" width="100%">${bars}</svg></div><div class="card"><b>各类活动时间（已完成任务）</b>${Object.keys(cm).map(k=>`<div style="margin-top:8px"><div class="row"><span class="sp">${CAT[k]}</span><span class="mut">${(cm[k]/60).toFixed(1)} 小时</span></div><div class="bar"><i style="width:${cm[k]/mx*100}%"></i></div></div>`).join('')||'<div class="mut">该时间段没有已完成任务</div>'}</div>`;
  }
  h+=vizCards();h+=aiCard();h+=`<div class="card soft"><div class="mut">💡 优化建议 · 规则分析（非 AI）</div>${fc?`<div>${dlabel(fc.d)} 有时间冲突。</div><button class="btn sm" style="margin-top:8px" onclick="showFix('${fc.d}')">查看调整前后对比</button>`:'<div>暂未发现冲突或过满的安排。</div>'}</div>
- <h2>今日复盘</h2><div class="card">${[['done','今日完成情况'],['block','遇到的问题卡点'],['plan','明日优化调整方案']].map(a=>`<label>${a[1]}</label><textarea rows="4" oninput="rv('${a[0]}',this.value)">${esc((S.review[TODAY]||{})[a[0]]||'')}</textarea>`).join('')}${(S.review[TODAY]||{}).ai?`<label>AI 分析（已写入）</label><div class="card soft" style="white-space:pre-wrap;word-break:break-word;margin-bottom:8px">${esc(S.review[TODAY].ai)}</div><button class="btn ghost sm" onclick="clearInsightReview()">清除 AI 分析</button>`:''}</div>`;
+ <h2>今日复盘</h2><div class="card">${[['done','今日完成情况'],['block','遇到的问题卡点'],['plan','明日优化调整方案']].map(a=>`<label>${a[1]}</label><textarea rows="4" oninput="rv('${a[0]}',this.value)">${esc((S.review[TODAY]||{})[a[0]]||'')}</textarea>`).join('')}</div>`;
  return h}
 function rv(k,v){(S.review[TODAY]=S.review[TODAY]||{})[k]=v;save()}
-function writeInsightToReview(){if(!AIINS)return;const r=S.review[TODAY]=S.review[TODAY]||{};r.ai='AI 数据解读：'+(AIINS.summary||'')+(AIINS.suggestion?'\n建议：'+AIINS.suggestion:'');save();render();toast('已写入今日复盘')}
-function clearInsightReview(){const r=S.review[TODAY];if(!r||!r.ai)return;delete r.ai;save();render();toast('已清除 AI 分析')}
+function writeInsightToReview(){if(!AIINS)return;const r=S.review[TODAY]=S.review[TODAY]||{};if((r.done||r.block||r.plan)&&!confirm('将用 AI 分析覆盖今日复盘的三个字段，继续？'))return;const findings=(AIINS.findings||[]).map(f=>'· '+f.title+'：'+f.detail).join('\n');r.done='AI 解读：'+(AIINS.summary||'');r.block=findings||'暂无明显卡点';r.plan=AIINS.suggestion||'保持当前节奏，优先完成最重要的一项。';delete r.ai;save();render();toast('已写入今日复盘')}
 function streak(h){let n=0,d=h.log.includes(TODAY)?TODAY:addDays(TODAY,-1);while(h.log.includes(d)){n++;d=addDays(d,-1)}return n}
 function vMe(){
  return `<h1>我的</h1>${acct()}${shop()}
@@ -181,7 +180,7 @@ function vMe(){
  <div class="row"><h2 class="sp">💭 灵感速记</h2><button class="btn sm ghost" onclick="notesSheet()">查看全部</button><button class="btn sm ghost" onclick="noteSheet()">记一条</button></div>
  <div class="card">${S.notes.map(n=>`<div class="task" onclick="viewNote('${n.id}')" style="cursor:pointer"><div class="sp"><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;word-break:break-word">${esc(n.text)}</div><div class="mut">${n.d}</div></div><button class="x" onclick="event.stopPropagation();delNote('${n.id}')">🗑</button></div>`).join('')||'<div class="empty">还没有灵感</div>'}</div>
  <h2>个性化</h2><div class="card"><label>问候名字</label><input value="${esc(S.greet)}" oninput="S.greet=this.value;save()"><label>主题色</label><div class="dots">${[['apple','#2fb58a'],['pink','#ec6d98'],['warm','#f09a43'],['night','#2a7f86']].map(a=>`<i class="${S.accent===a[0]?'on':''}" style="background:${a[1]}" onclick="S.accent='${a[0]}';save();render()"></i>`).join('')}</div></div>
- ${shopDetails()}<div class="card"><details><summary>演示工具</summary><button class="btn ghost sm" onclick="demo()">加载示例数据（演示用）</button> <button class="btn ghost sm" onclick="clearData()">清空数据</button></details><div class="mut" style="margin-top:8px">账号、积分和全部计划/成长数据由服务端保存，换设备登录后一致。AI 助手、数据解读、计划调整由服务端 AI 提供。</div></div>`}
+ ${shopDetails()}<div class="card"><details><summary>演示工具</summary><button class="btn ghost sm" onclick="clearData()">清空数据</button></details><div class="mut" style="margin-top:8px">账号、积分和全部计划/成长数据由服务端保存，换设备登录后一致。AI 助手、数据解读、计划调整由服务端 AI 提供。</div></div>`}
 function ck(id){const h=S.habits.find(x=>x.id===id);const had=h.log.includes(TODAY);h.log=had?h.log.filter(d=>d!==TODAY):h.log.concat(TODAY);if(!had&&h.lastReward!==TODAY){h.lastReward=TODAY;addPts(1,'习惯打卡')}save();render()}
 function delHabit(id){S.habits=S.habits.filter(h=>h.id!==id);save();render()}
 function delNote(id){S.notes=S.notes.filter(n=>n.id!==id);save();render()}
@@ -242,6 +241,7 @@ function demo(){if(S.tasks.length&&!confirm('将追加示例数据，继续？')
  mk(0,'示例·高数作业','09:00','10:30','study',false,'high');mk(0,'示例·小组讨论','10:00','11:00','work',false);mk(0,'示例·阅读','20:00','21:00','life',false);
  if(!S.habits.length)S.habits.push({id:uid(),name:'示例·早睡',log:[addDays(TODAY,-2),addDays(TODAY,-1)]});
  save();closeSheet();go('home');toast('已加载示例数据（演示用）')}
+function seedDefaults(){if(S.tasks.length||S.goals.length||S.habits.length)return;const mk=(o,t,s,e,c,done,p)=>S.tasks.push({id:uid(),title:t,date:addDays(TODAY,o),s,e,pri:p||'medium',cat:c,done});mk(0,'欢迎使用：写下今天最重要的一件事','09:00','09:30','study',false,'high');mk(0,'示例·阅读 20 分钟','20:00','20:20','life',false);mk(0,'示例·散步 30 分钟','18:00','18:30','health',false);S.habits.push({id:uid(),name:'每日复盘',log:[]});S.goals.push({id:uid(),name:'完成第一个成长目标',due:'',p:0});save();toast('已为你加载示例数据，可随时编辑或删除')}
 async function clearData(){if(!confirm('清空本机和服务端的全部计划/成长数据？'))return;const empty={tasks:[],goals:[],review:{},habits:[],notes:[],health:{ex:[]},wardrobe:[],knowledge:{doneDate:'',readDate:'',favs:[],books:[]},accent:S.accent,greet:S.greet};try{const r=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+TOKEN},body:JSON.stringify({baseRev:WS_REV,tasks:[],goals:[],review:{},data:empty})});WS_REV=Number(r.rev)||WS_REV+1;WS_CONFLICT=false;PENDING_CONFLICT=null}catch(e){toast('云端清空失败：'+(e.message||'请稍后重试'));return}LS.removeItem(K);location.reload()}
 /* ---- 真实 AI（Claude）：悬浮助手 + 数据解读 ---- */
 /* AI 统一走后端 /api/ai/*，密钥由服务端管理，前端不保存 key */
@@ -300,6 +300,7 @@ async function enter(name,role,token,points){ROLE=role;ME=name;if(token)TOKEN=to
  WS_UID++;
  $('#splash').style.display='flex';$('#splash').innerHTML='<div class="cloud">☁️</div><h2>正在加载云端数据…</h2>';
  await loadWorkspace(TOKEN,name,WS_UID);
+ if(WS_NEW){WS_NEW=false;seedDefaults()}
  view='home';$('#fab').style.display='';splash();$('#splash').style.display='flex';render()}
 async function logout(){
  if(WS_TIMER){clearTimeout(WS_TIMER);WS_TIMER=null}
@@ -413,7 +414,7 @@ function setBook(id,v){const b=S.knowledge.books.find(x=>x.id===id);if(b){b.prog
 function delBook(id){S.knowledge.books=S.knowledge.books.filter(x=>x.id!==id);save();knowledgeSheet('read')}
 function kReadDone(){if(S.knowledge.readDate===TODAY)return;S.knowledge.readDate=TODAY;addPts(1,'阅读打卡');save();knowledgeSheet('read');toast('阅读打卡 +1 积分')}
 /* ---- 工作区云同步 ---- */
-let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0,WS_CONFLICT=false,PENDING_CONFLICT=null;
+let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0,WS_CONFLICT=false,PENDING_CONFLICT=null,WS_NEW=false;
 function setSyncState(t){const el=$('#sync-state');if(el)el.textContent=t||''}
 function backupLocal(name){try{LS.setItem('yunduo_backup_'+name+'_'+Date.now(),JSON.stringify(S))}catch(e){}}
 function scheduleSync(){if(WS_CONFLICT||ROLE!=='user'||!TOKEN)return;if(WS_TIMER)clearTimeout(WS_TIMER);WS_TIMER=setTimeout(()=>{WS_TIMER=null;syncWorkspace()},800)}
@@ -458,6 +459,7 @@ async function resolveLocal(){const p=PENDING_CONFLICT;if(!p)return;try{const up
 function deferConflict(){closeSheet();setSyncState('有冲突，待处理（点击处理）');toast('已保留本地和云端，稍后处理')}
 function handleSyncClick(){if(WS_CONFLICT&&PENDING_CONFLICT)openConflictSheet(PENDING_CONFLICT.cloud,PENDING_CONFLICT.token,PENDING_CONFLICT.uid)}
 async function loadWorkspace(token,name,uid){
+ WS_NEW=false;
  try{
   const r=await api('/api/workspace',{headers:{Authorization:'Bearer '+token}});
   if(uid!==WS_UID)return;
@@ -474,7 +476,7 @@ async function loadWorkspace(token,name,uid){
      if(e.status===409){await resolveConflict(token,uid)}
      else{setSyncState('云端未同步');toast('本地数据导入失败，已保留在本机')}
     }
-   }else setSyncState('云端已同步');
+   }else{WS_NEW=true;setSyncState('云端已同步')}
    return;
   }
   if(localHas){
