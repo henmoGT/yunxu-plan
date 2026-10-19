@@ -1,0 +1,1 @@
+ALTER TABLE workspaces ADD COLUMN data_json TEXT NOT NULL DEFAULT '{}';

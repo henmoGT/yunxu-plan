@@ -148,7 +148,15 @@ export default {
       }
       try {
         const body = await request.json();
-        const result = await putWorkspace(env, user.id, body?.baseRev, body?.tasks, body?.goals, body?.review);
+        const result = await putWorkspace(
+          env,
+          user.id,
+          body?.baseRev,
+          body?.tasks,
+          body?.goals,
+          body?.review,
+          body?.data,
+        );
         return json(result, { status: result.status || 200 });
       } catch (error) {
         console.error("保存工作区失败", error);

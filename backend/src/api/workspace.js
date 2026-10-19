@@ -14,7 +14,7 @@ function parseField(text, fallback) {
 export async function getWorkspace(env, userId) {
   const row = await env.yunxu_db
     .prepare(
-      `SELECT rev, tasks_json, goals_json, review_json, updated_at
+      `SELECT rev, tasks_json, goals_json, review_json, data_json, updated_at
        FROM workspaces
        WHERE user_id = ?`,
     )
@@ -22,7 +22,7 @@ export async function getWorkspace(env, userId) {
     .first();
 
   if (!row) {
-    return { success: true, rev: 0, tasks: [], goals: [], review: {}, updated_at: null };
+    return { success: true, rev: 0, tasks: [], goals: [], review: {}, data: {}, updated_at: null };
   }
 
   return {
@@ -31,11 +31,12 @@ export async function getWorkspace(env, userId) {
     tasks: parseField(row.tasks_json, []),
     goals: parseField(row.goals_json, []),
     review: parseField(row.review_json, {}),
+    data: parseField(row.data_json, {}),
     updated_at: row.updated_at,
   };
 }
 
-export async function putWorkspace(env, userId, baseRev, tasks, goals, review) {
+export async function putWorkspace(env, userId, baseRev, tasks, goals, review, data) {
   const rev = Number(baseRev);
   if (!Number.isInteger(rev) || rev < 0) {
     return { success: false, message: "baseRev 不合法", status: 400 };
@@ -53,7 +54,9 @@ export async function putWorkspace(env, userId, baseRev, tasks, goals, review) {
   const tasksJson = JSON.stringify(tasks);
   const goalsJson = JSON.stringify(goals);
   const reviewJson = JSON.stringify(review);
-  if (tasksJson.length + goalsJson.length + reviewJson.length > MAX_SIZE) {
+  const dataJson =
+    data && typeof data === "object" && !Array.isArray(data) ? JSON.stringify(data) : "{}";
+  if (tasksJson.length + goalsJson.length + reviewJson.length + dataJson.length > MAX_SIZE) {
     return { success: false, message: "数据体积过大", status: 413 };
   }
 
@@ -65,10 +68,11 @@ export async function putWorkspace(env, userId, baseRev, tasks, goals, review) {
            tasks_json = ?,
            goals_json = ?,
            review_json = ?,
+           data_json = ?,
            updated_at = datetime('now')
        WHERE user_id = ? AND rev = ?`,
     )
-    .bind(tasksJson, goalsJson, reviewJson, userId, rev)
+    .bind(tasksJson, goalsJson, reviewJson, dataJson, userId, rev)
     .run();
 
   if (updated.meta.changes > 0) {
@@ -85,10 +89,10 @@ export async function putWorkspace(env, userId, baseRev, tasks, goals, review) {
     try {
       await env.yunxu_db
         .prepare(
-          `INSERT INTO workspaces (user_id, rev, tasks_json, goals_json, review_json)
-           VALUES (?, 1, ?, ?, ?)`,
+          `INSERT INTO workspaces (user_id, rev, tasks_json, goals_json, review_json, data_json)
+           VALUES (?, 1, ?, ?, ?, ?)`,
         )
-        .bind(userId, tasksJson, goalsJson, reviewJson)
+        .bind(userId, tasksJson, goalsJson, reviewJson, dataJson)
         .run();
       return { success: true, rev: 1 };
     } catch {

@@ -56,6 +56,7 @@ beforeAll(async () => {
         tasks_json TEXT NOT NULL DEFAULT '[]',
         goals_json TEXT NOT NULL DEFAULT '[]',
         review_json TEXT NOT NULL DEFAULT '{}',
+        data_json TEXT NOT NULL DEFAULT '{}',
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       )`,
     )
@@ -118,7 +119,13 @@ describe("workspace sync", () => {
     const response = await call("/api/workspace", {
       method: "PUT",
       token: TOKEN_A,
-      body: { baseRev: 0, tasks: tasksA, goals: goalsA, review: reviewA },
+      body: {
+        baseRev: 0,
+        tasks: tasksA,
+        goals: goalsA,
+        review: reviewA,
+        data: { health: { ex: [{ d: "2026-10-19", t: "跑步", m: 30 }] }, habits: [], notes: [] },
+      },
     });
     expect(response.status).toBe(200);
     const data = await response.json();
@@ -133,6 +140,7 @@ describe("workspace sync", () => {
     expect(data.tasks[0].title).toBe("A task");
     expect(data.goals[0].name).toBe("A goal");
     expect(data.review["2026-10-19"].done).toBe("ok");
+    expect(data.data.health.ex[0].m).toBe(30);
   });
 
   it("rejects a stale baseRev with 409", async () => {

@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS workspaces (
   tasks_json TEXT NOT NULL DEFAULT '[]',
   goals_json TEXT NOT NULL DEFAULT '[]',
   review_json TEXT NOT NULL DEFAULT '{}',
+  data_json TEXT NOT NULL DEFAULT '{}',
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (user_id) REFERENCES users(id)
 );
