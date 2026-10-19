@@ -137,7 +137,7 @@ function vHome(){
  <div class="card row" style="margin-top:12px">${ring(p)}<div class="sp"><b>今日进度</b><div class="mut">${L.length?`已完成 ${dn} / ${L.length}`:'今天还没有任务'}</div></div><button class="btn sm" onclick="go('plan')">去计划</button></div>
  <div class="card soft"><div class="mut">💡 智能提醒 · 规则分析（非 AI）</div>${tip}</div>
  <h2>今日任务</h2><div class="card">${L.length?L.slice(0,4).map(t=>taskRow(t,cf)).join(''):'<div class="empty">🌱 暂无任务</div>'}</div>
- <div class="grid"><button class="tile" onclick="planSheet()"><span class="ic">🧭</span><b>AI 计划助手</b><span class="mut">制定或调整你的计划</span></button><button class="tile" onclick="go('stats')"><span class="ic">📊</span><b>成长复盘</b><span class="mut">完成率 · 时间分配</span></button><button class="tile" onclick="go('me')"><span class="ic">🔥</span><b>习惯打卡</b><span class="mut">连续记录</span></button><button class="tile" onclick="noteSheet()"><span class="ic">💭</span><b>灵感速记</b><span class="mut">随手记下想法</span></button><button class="tile" onclick="healthSheet()"><span class="ic">🥗</span><b>健康管理</b><span class="mut">${healthLine()}</span></button><button class="tile" onclick="outfitSheet()"><span class="ic">👗</span><b>穿搭助手</b><span class="mut">衣橱 ${S.wardrobe.length} 件</span></button></div>`}
+ <div class="grid"><button class="tile" onclick="planSheet()"><span class="ic">🧭</span><b>AI 计划助手</b><span class="mut">制定或调整你的计划</span></button><button class="tile" onclick="knowledgeSheet()"><span class="ic">📚</span><b>知识积累</b><span class="mut">英文 · 视觉 · 阅读</span></button><button class="tile" onclick="go('stats')"><span class="ic">📊</span><b>成长复盘</b><span class="mut">完成率 · 时间分配</span></button><button class="tile" onclick="go('me')"><span class="ic">🔥</span><b>习惯打卡</b><span class="mut">连续记录</span></button><button class="tile" onclick="noteSheet()"><span class="ic">💭</span><b>灵感速记</b><span class="mut">随手记下想法</span></button><button class="tile" onclick="healthSheet()"><span class="ic">🥗</span><b>健康管理</b><span class="mut">${healthLine()}</span></button><button class="tile" onclick="outfitSheet()"><span class="ic">👗</span><b>穿搭助手</b><span class="mut">衣橱 ${S.wardrobe.length} 件</span></button></div>`}
 function vPlan(){
  const seg=`<div class="seg">${[['today','今日清单'],['week','本周计划'],['goal','长期目标']].map(a=>`<button class="${ptab===a[0]?'on':''}" onclick="ptab='${a[0]}';render()">${a[1]}</button>`).join('')}</div>`;
  if(ptab==='today'){const L=dayTasks(TODAY),dn=L.filter(t=>t.done).length,cf=new Set(),C=conflictsOf(L);C.forEach(c=>{cf.add(c.a.id);cf.add(c.b.id)});const ld=loadOf(TODAY);
@@ -271,7 +271,7 @@ async function runInsight(){if(insBusy)return;if(S.pts<2){AIINS={summary:'积分
 /* ---- 账号 / 积分商城 / 健康 / 穿搭 / 管理端（演示，无真实安全） ---- */
 const ADMIN={name:'admin',pw:'admin123'};
 const users=()=>{try{return JSON.parse(LS.getItem('yunduo_users'))||[]}catch(e){return[]}},saveUsers=u=>{try{LS.setItem('yunduo_users',JSON.stringify(u))}catch(e){}};
-function loadS(){S=null;try{S=JSON.parse(LS.getItem(K))}catch(e){}S=S||{};const d={tasks:[],goals:[],habits:[],notes:[],review:{},accent:'apple',greet:ME,pts:10,ptlog:[{d:TODAY,n:10,why:'新用户赠送',sys:true}],health:{ex:[]},wardrobe:[]};for(const k in d)if(S[k]===undefined)S[k]=d[k]}
+function loadS(){S=null;try{S=JSON.parse(LS.getItem(K))}catch(e){}S=S||{};const d={tasks:[],goals:[],habits:[],notes:[],review:{},accent:'apple',greet:ME,pts:10,ptlog:[{d:TODAY,n:10,why:'新用户赠送',sys:true}],knowledge:{doneDate:'',readDate:'',favs:[],books:[]},health:{ex:[]},wardrobe:[]};for(const k in d)if(S[k]===undefined)S[k]=d[k]}
 let lm='user',reg=false;
 function loginUI(){const L=$('#login');L.style.display='flex';const a=lm==='admin';L.innerHTML=`<div style='font-size:64px'>☁️</div><h1>云序计划</h1><div class='seg' style='width:260px;margin:12px 0'><button class='${a?'':'on'}' onclick="lm='user';reg=false;loginUI()">用户端</button><button class='${a?'on':''}' onclick="lm='admin';reg=false;loginUI()">管理端</button></div><div style='width:100%;max-width:300px;text-align:left'><label>账号</label><input id='l-u' autocomplete='off'><label>密码</label><input id='l-p' type='password' autocomplete='off'><div id='l-w'></div><button class='btn' style='width:100%;margin-top:14px' onclick=doLogin()>${reg?'注册并登录':'登录'}</button>${a?'':`<button class='btn ghost' style='width:100%;margin-top:8px' onclick='reg=!reg;loginUI()'>${reg?'已有账号？去登录':'没有账号？注册'}</button>`}</div>${LS.mem?"<div class='warn' style='max-width:300px;margin-top:12px'>⚠ 当前浏览器无法使用本地存储，部分演示数据（任务、习惯等）刷新后会丢失；账号和积分不受影响。</div>":''}<div class='mut' style='margin-top:14px;max-width:300px'>账号密码由服务端校验并安全存储（PBKDF2 哈希）；管理员账号由服务端 ADMIN_USERNAMES 指定。</div>`}
 async function doLogin(){const u=$('#l-u').value.trim(),p=$('#l-p').value,w=$('#l-w'),err=m=>{w.innerHTML='<div class="warn">'+m+'</div>'};
@@ -321,6 +321,58 @@ function genOutfit(){const t=+$('#o-t').value,o=$('#o-out');if($('#o-t').value==
 const QUOTES=['慢慢来，比较快。','今天的你，已经比昨天更靠近目标。','把大目标拆小，今天只做一小步。','认真生活的人，自带光亮。','先开始，再变好。'];
 function splash(){const d=new Date();const q=QUOTES[(d.getDate()+d.getMonth())%QUOTES.length];
  $('#splash').innerHTML=`<div class="cloud">☁️</div><h1 style="font-size:28px">云序计划</h1><div class="mut">${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 星期${WD[d.getDay()]}</div><h2>${esc(S.greet)}，欢迎回来</h2><div class="mut" style="max-width:260px">${q}</div><button class="btn" style="margin-top:26px;padding:12px 34px" onclick="$('#splash').style.display='none'">开始今天 ✨</button>`}
+/* ---- 知识积累 ---- */
+const K_SENT=[
+ {en:'Small steps every day lead to big changes.',zh:'每天一小步，终会带来大改变。'},
+ {en:'Discipline is choosing what you want most over what you want now.',zh:'自律，是选择你最想要的，而不是现在想要的。'},
+ {en:'You do not have to be perfect to make progress.',zh:'你不需要完美，也能不断进步。'},
+ {en:'The best time to start was yesterday. The next best time is now.',zh:'最好的开始是昨天，其次就是现在。'},
+ {en:'Consistency beats intensity.',zh:'持续胜过一时的用力。'}
+];
+const K_WORD=[
+ {w:'consistency',p:'/kənˈsɪstənsi/',m:'n. 一致性；持续性'},
+ {w:'discipline',p:'/ˈdɪsəplɪn/',m:'n. 纪律；自律'},
+ {w:'progress',p:'/ˈprəʊɡres/',m:'n. 进步；进展'},
+ {w:'priority',p:'/praɪˈɒrəti/',m:'n. 优先事项'},
+ {w:'reflect',p:'/rɪˈflekt/',m:'v. 反思；反映'}
+];
+const K_READ=[
+ {title:'The Power of Small Habits',text:'A habit is a small choice repeated every day. It may look unimportant, but over time it shapes who we become. Start with a step small enough that you cannot say no.'},
+ {title:'Focus on One Thing',text:'When everything feels urgent, choose one task and finish it. Deep focus on a single goal is often more useful than switching between many.'},
+ {title:'Learn From Your Data',text:'Your records are not there to judge you. They are there to show you where your time goes, so you can adjust your plan with evidence.'}
+];
+const K_PROMPT=[
+ '用英文写下今天完成的一件小事，并说明它为什么重要。',
+ '描述一个你最近想改变的习惯，以及明天可以做的第一步。',
+ '用三句话总结你这周学到的一件事。'
+];
+const K_VIS=[
+ {t:'电影',name:'《心灵奇旅》',note:'关于热爱、日常与生命意义的视觉与叙事参考。'},
+ {t:'艺术',name:'包豪斯构成',note:'几何、留白与功能主义的经典构图参考。'},
+ {t:'展览',name:'teamLab 沉浸式展',note:'光影、空间与互动结合的展陈灵感。'},
+ {t:'设计',name:'瑞士国际主义排版',note:'网格、字体层级与高可读性的版式参考。'}
+];
+const K_PAL=[
+ ['#2fb58a','#dfffaa','#1f3a31','#f7fff5'],
+ ['#ec6d98','#ffd6e2','#5a2a3a','#fff5f8'],
+ ['#f09a43','#ffe3bf','#4a2c12','#fffaf2'],
+ ['#5b8def','#dbe6ff','#1f2f52','#f5f8ff']
+];
+function kIdx(a){return new Date(TODAY+'T00:00:00').getDate()%a.length}
+function knowledgeSheet(tab){tab=tab||'en';const seg=`<div class="seg"><button class="${tab==='en'?'on':''}" onclick="knowledgeSheet('en')">英文</button><button class="${tab==='vis'?'on':''}" onclick="knowledgeSheet('vis')">视觉</button><button class="${tab==='read'?'on':''}" onclick="knowledgeSheet('read')">阅读</button></div>`;openSheet(`<h2 style="margin-top:0">知识积累</h2>`+seg+kBody(tab))}
+function kBody(tab){if(tab==='vis')return kVis();if(tab==='read')return kRead();return kEn()}
+function kEn(){const s=K_SENT[kIdx(K_SENT)],w=K_WORD[kIdx(K_WORD)],r=K_READ[kIdx(K_READ)],p=K_PROMPT[kIdx(K_PROMPT)],done=S.knowledge.doneDate===TODAY;
+ return `<div class="card soft"><div class="mut">每日一句</div><b>${esc(s.en)}</b><div class="mut">${esc(s.zh)}</div></div><div class="card"><b>每日单词</b><div>${esc(w.w)} <span class="mut">${esc(w.p)}</span></div><div class="mut">${esc(w.m)}</div></div><div class="card"><b>每日阅读</b><div class="mut">${esc(r.title)}</div><div style="margin-top:6px">${esc(r.text)}</div></div><div class="card"><b>写作提示</b><div class="mut">${esc(p)}</div></div><button class="btn" style="width:100%" ${done?'disabled':''} onclick="kDone()">${done?'今日已完成 ✓':'完成今日学习 +1 积分'}</button>`}
+function kDone(){if(S.knowledge.doneDate===TODAY)return;S.knowledge.doneDate=TODAY;addPts(1,'英文学习');save();knowledgeSheet('en');toast('今日学习完成 +1 积分')}
+function kVis(){const v=K_VIS[kIdx(K_VIS)],pal=K_PAL[kIdx(K_PAL)];
+ return `<div class="card soft"><div class="mut">今日灵感 · ${esc(v.t)}</div><b>${esc(v.name)}</b><div class="mut">${esc(v.note)}</div></div><div class="card"><b>配色灵感</b><div class="row" style="margin-top:8px">${pal.map(c=>`<span style="display:inline-block;width:48px;height:48px;border-radius:12px;background:${c}"></span>`).join('')}</div><div class="mut" style="margin-top:8px">色值：${pal.join(' / ')}</div><button class="btn sm" style="margin-top:8px" onclick="copyPal('${pal.join(',')}')">复制色值</button></div><div class="card"><b>六大分类</b><div class="mut">配色 · 构图 · 设计素材 · 画面参考 · 字体排版 · 其他灵感</div></div>`}
+function copyPal(v){const t=v.split(',').join(' ');if(navigator.clipboard)navigator.clipboard.writeText(t);toast('已复制色值')}
+function kRead(){const b=S.knowledge.books||[],done=S.knowledge.readDate===TODAY;
+ return `<div class="card"><div class="row"><b class="sp">我的书架</b><button class="btn sm" onclick="addBook()">添加</button></div>${b.length?b.map(x=>`<div class="task"><div class="sp"><b>${esc(x.title)}</b><div class="mut">${x.progress}/${x.total} 页</div><input type="range" min="0" max="${x.total}" value="${x.progress}" oninput="setBook('${x.id}',this.value)" style="padding:0;border:0"></div><button class="x" onclick="delBook('${x.id}')">🗑</button></div>`).join(''):'<div class="empty">还没有书</div>'}</div><div class="card"><b>今日阅读</b><div class="mut">阅读打卡会同步到服务端积分</div><button class="btn sm" style="margin-top:8px" ${done?'disabled':''} onclick="kReadDone()">${done?'今日已打卡 ✓':'阅读打卡 +1 积分'}</button></div>`}
+function addBook(){const t=prompt('书名');if(!t)return;const total=parseInt(prompt('总页数','200'),10)||200;S.knowledge.books.push({id:uid(),title:t.trim(),total,progress:0});save();knowledgeSheet('read')}
+function setBook(id,v){const b=S.knowledge.books.find(x=>x.id===id);if(b){b.progress=+v;save()}}
+function delBook(id){S.knowledge.books=S.knowledge.books.filter(x=>x.id!==id);save();knowledgeSheet('read')}
+function kReadDone(){if(S.knowledge.readDate===TODAY)return;S.knowledge.readDate=TODAY;addPts(1,'阅读打卡');save();knowledgeSheet('read');toast('阅读打卡 +1 积分')}
 boot();
 </script>
 </body>

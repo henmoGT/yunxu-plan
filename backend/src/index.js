@@ -2,6 +2,7 @@ import { register } from "./api/register.js";
 import { login } from "./api/login.js";
 import { getAuthUser, getToken } from "./utils/auth.js";
 import { deleteUser, grantPoints, listUsers, setUserDisabled } from "./api/admin.js";
+import { getWorkspace, putWorkspace } from "./api/workspace.js";
 import { changePoints, getPoints } from "./api/points.js";
 import { analyzeData, adjustPlan, chatAssistant } from "./api/ai.js";
 
@@ -124,6 +125,34 @@ export default {
         return json({ success: true, ...result });
       } catch (error) {
         return aiFailure(error);
+      }
+    }
+
+    if (url.pathname === "/api/workspace" && request.method === "GET") {
+      const user = await getAuthUser(request, env);
+      if (!user) {
+        return json({ success: false, message: "未登录或登录已失效" }, { status: 401 });
+      }
+      try {
+        return json(await getWorkspace(env, user.id));
+      } catch (error) {
+        console.error("读取工作区失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/workspace" && request.method === "PUT") {
+      const user = await getAuthUser(request, env);
+      if (!user) {
+        return json({ success: false, message: "未登录或登录已失效" }, { status: 401 });
+      }
+      try {
+        const body = await request.json();
+        const result = await putWorkspace(env, user.id, body?.baseRev, body?.tasks, body?.goals, body?.review);
+        return json(result, { status: result.status || 200 });
+      } catch (error) {
+        console.error("保存工作区失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
       }
     }
 
