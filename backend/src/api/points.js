@@ -41,13 +41,39 @@ export async function changePoints(env, userId, amount, reason) {
     return { success: false, message: "积分不足", status: 400 };
   }
 
+  let finalAmt = amt;
+  if (amt > 0) {
+    const today = await env.yunxu_db
+      .prepare(
+        `SELECT COALESCE(SUM(amount), 0) AS earned
+         FROM point_logs
+         WHERE user_id = ?
+           AND amount > 0
+           AND reason NOT LIKE '管理员发放%'
+           AND date(created_at, '+8 hours') = date('now', '+8 hours')`,
+      )
+      .bind(userId)
+      .first();
+    const earned = Number(today?.earned || 0);
+    const remaining = Math.max(0, 10 - earned);
+    finalAmt = Math.min(amt, remaining);
+    if (finalAmt <= 0) {
+      return {
+        success: false,
+        message: "今日积分已达上限（10 分）",
+        status: 400,
+        points: user.points,
+      };
+    }
+  }
+
   await env.yunxu_db.batch([
     env.yunxu_db
       .prepare("UPDATE users SET points = points + ? WHERE id = ?")
-      .bind(amt, userId),
+      .bind(finalAmt, userId),
     env.yunxu_db
       .prepare("INSERT INTO point_logs (user_id, amount, reason) VALUES (?, ?, ?)")
-      .bind(userId, amt, String(reason || "积分变动").slice(0, 100)),
+      .bind(userId, finalAmt, String(reason || "积分变动").slice(0, 100)),
   ]);
 
   const updated = await env.yunxu_db
@@ -55,5 +81,5 @@ export async function changePoints(env, userId, amount, reason) {
     .bind(userId)
     .first();
 
-  return { success: true, points: updated.points };
+  return { success: true, points: updated.points, granted: finalAmt };
 }
