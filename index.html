@@ -81,17 +81,18 @@ nav .plus{background:var(--pri);color:#fff;width:58px;height:58px;border-radius:
         loadStatus();
     </script>
 </body>
-<div id="app"><div id="splash"></div><main id="main"></main><nav id="nav"></nav><div id="wrap" onclick="if(event.target===this)closeSheet()"><div id="sheet"></div></div><button id="fab" onclick="toggleAI()" aria-label="AI助手">✨</button><div id="aip"></div><div id="login"></div><div id="toast"></div></div>
+<div id="app"><div id="sync-state" class="mut" style="text-align:center;font-size:11px;padding:4px"></div><div id="splash"></div><main id="main"></main><nav id="nav"></nav><div id="wrap" onclick="if(event.target===this)closeSheet()"><div id="sheet"></div></div><button id="fab" onclick="toggleAI()" aria-label="AI助手">✨</button><div id="aip"></div><div id="login"></div><div id="toast"></div></div>
 <script>
 const LS=(()=>{try{localStorage.setItem('__t','1');if(localStorage.getItem('__t')==='1'){localStorage.removeItem('__t');return localStorage}}catch(e){}const m={};return{mem:true,getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}})();
 const $=s=>document.querySelector(s);let K='yunduo_v1',ROLE=null,ME=null;
 const API_BASE=(location.protocol==='file:')?'http://127.0.0.1:8787':'';
 let TOKEN=LS.getItem('yunduo_token')||'';
 const aiKey=()=>{try{return JSON.parse(LS.getItem('yunduo_ai'))||{}}catch(e){return{}}};
-const api=async(path,opts={})=>{const res=await fetch(API_BASE+path,{...opts,headers:{'Content-Type':'application/json',...(TOKEN?{Authorization:'Bearer '+TOKEN}:{}),...(aiKey().k?{'x-deepseek-key':aiKey().k}:{}),...(opts.headers||{})}});let data=null;try{data=await res.json()}catch(e){}if(!res.ok)throw new Error((data&&(data.message||data.error))||('请求失败 '+res.status));return data};
+const api=async(path,opts={})=>{const res=await fetch(API_BASE+path,{...opts,headers:{'Content-Type':'application/json',...(TOKEN?{Authorization:'Bearer '+TOKEN}:{}),...(aiKey().k?{'x-deepseek-key':aiKey().k}:{}),...(opts.headers||{})}});let data=null;try{data=await res.json()}catch(e){}if(!res.ok){const err=new Error((data&&(data.message||data.error))||('请求失败 '+res.status));err.status=res.status;err.data=data;throw err}return data};
 let S=null;
 
-const save=()=>{try{LS.setItem(K,JSON.stringify(S))}catch(e){}};
+const saveLocal=()=>{try{LS.setItem(K,JSON.stringify(S))}catch(e){}};
+const save=()=>{saveLocal();scheduleSync()};
 const uid=()=>Math.random().toString(36).slice(2,9),pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const TODAY=iso(new Date());
@@ -111,19 +112,22 @@ function fixPlan(d){const c=conflictsOf(dayTasks(d));if(!c.length)return null;co
 /* ---- 通用 ---- */
 let view='home',ptab='today';
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',1800)};
-const openSheet=h=>{$('#sheet').innerHTML=h;$('#wrap').style.display='flex'};
-const closeSheet=()=>{$('#wrap').style.display='none'};
+let SHEET_HISTORY=false;
+const openSheet=h=>{$('#sheet').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" onclick="closeSheet()">← 返回</button></div>`+h;$('#wrap').style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
+const closeSheet=()=>{$('#wrap').style.display='none';if(SHEET_HISTORY){SHEET_HISTORY=false;try{history.back()}catch(e){}}};
 const go=v=>{view=v;closeSheet();render()};
 function applyAccent(){document.documentElement.dataset.accent=S.accent}
 function taskRow(t,conf){return `<div class="task ${t.done?'done':''}"><button class="chk ${t.done?'on':''}" onclick="toggle('${t.id}')">${t.done?'✓':''}</button><div class="sp"><div class="t">${esc(t.title)}</div><div class="mut">${t.s}-${t.e} <span class="tag">${CAT[t.cat]}</span>${t.pri==='high'?'<span class="tag h">高优先</span>':''}${conf.has(t.id)?'<span class="tag h">⚠ 冲突</span>':''}</div></div><button class="x" onclick="delTask('${t.id}')">🗑</button></div>`}
 function toggle(id){const t=S.tasks.find(x=>x.id===id);t.done=!t.done;t.doneAt=t.done?TODAY:null;if(t.done&&!t.rewarded){t.rewarded=true;addPts(2,'完成任务')}save();render()}
 function delTask(id){S.tasks=S.tasks.filter(t=>t.id!==id);save();render()}
 /* ---- 页面 ---- */
+let lastView=null;
 function render(){
  if(ROLE==='admin')return renderAdmin();
  applyAccent();
  $('#nav').innerHTML=[['home','🏠','首页'],['plan','📅','计划'],['+','+',''],['stats','📊','复盘'],['me','🌙','我的']].map(a=>a[0]==='+'?`<button class="plus" onclick="quick()">+</button>`:`<button class="${view===a[0]?'on':''}" onclick="go('${a[0]}')"><span>${a[1]}</span>${a[2]}</button>`).join('');
- $('#main').innerHTML={home:vHome,plan:vPlan,stats:vStats,me:vMe}[view]();scrollTo(0,0)}
+ $('#main').innerHTML={home:vHome,plan:vPlan,stats:vStats,me:vMe}[view]();
+ if(lastView!==view){scrollTo(0,0);lastView=view}}
 function ring(p){const r=34,c=2*Math.PI*r;return `<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--pri)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">${Math.round(p*100)}%</text></svg>`}
 function vHome(){
  const L=dayTasks(TODAY),dn=L.filter(t=>t.done).length,p=L.length?dn/L.length:0,cf=new Set();conflictsOf(L).forEach(c=>{cf.add(c.a.id);cf.add(c.b.id)});
@@ -137,7 +141,7 @@ function vHome(){
  <div class="card row" style="margin-top:12px">${ring(p)}<div class="sp"><b>今日进度</b><div class="mut">${L.length?`已完成 ${dn} / ${L.length}`:'今天还没有任务'}</div></div><button class="btn sm" onclick="go('plan')">去计划</button></div>
  <div class="card soft"><div class="mut">💡 智能提醒 · 规则分析（非 AI）</div>${tip}</div>
  <h2>今日任务</h2><div class="card">${L.length?L.slice(0,4).map(t=>taskRow(t,cf)).join(''):'<div class="empty">🌱 暂无任务</div>'}</div>
- <div class="grid"><button class="tile" onclick="planSheet()"><span class="ic">🧭</span><b>AI 计划助手</b><span class="mut">制定或调整你的计划</span></button><button class="tile" onclick="knowledgeSheet()"><span class="ic">📚</span><b>知识积累</b><span class="mut">英文 · 视觉 · 阅读</span></button><button class="tile" onclick="go('stats')"><span class="ic">📊</span><b>成长复盘</b><span class="mut">完成率 · 时间分配</span></button><button class="tile" onclick="go('me')"><span class="ic">🔥</span><b>习惯打卡</b><span class="mut">连续记录</span></button><button class="tile" onclick="noteSheet()"><span class="ic">💭</span><b>灵感速记</b><span class="mut">随手记下想法</span></button><button class="tile" onclick="healthSheet()"><span class="ic">🥗</span><b>健康管理</b><span class="mut">${healthLine()}</span></button><button class="tile" onclick="outfitSheet()"><span class="ic">👗</span><b>穿搭助手</b><span class="mut">衣橱 ${S.wardrobe.length} 件</span></button></div>`}
+ <div class="grid"><button class="tile" onclick="planSheet()"><span class="ic">🧭</span><b>AI 计划助手</b><span class="mut">制定或调整你的计划</span></button><button class="tile" onclick="knowledgeSheet()"><span class="ic">📚</span><b>知识积累</b><span class="mut">英文 · 视觉 · 阅读</span></button><button class="tile" onclick="go('stats')"><span class="ic">📊</span><b>成长复盘</b><span class="mut">完成率 · 时间分配</span></button><button class="tile" onclick="goHabits()"><span class="ic">🔥</span><b>习惯打卡</b><span class="mut">连续记录</span></button><button class="tile" onclick="notesSheet()"><span class="ic">💭</span><b>灵感速记</b><span class="mut">查看全部 · 新增</span></button><button class="tile" onclick="healthSheet()"><span class="ic">🥗</span><b>健康管理</b><span class="mut">${healthLine()}</span></button><button class="tile" onclick="outfitSheet()"><span class="ic">👗</span><b>穿搭助手</b><span class="mut">衣橱 ${S.wardrobe.length} 件</span></button></div>`}
 function vPlan(){
  const seg=`<div class="seg">${[['today','今日清单'],['week','本周计划'],['goal','长期目标']].map(a=>`<button class="${ptab===a[0]?'on':''}" onclick="ptab='${a[0]}';render()">${a[1]}</button>`).join('')}</div>`;
  if(ptab==='today'){const L=dayTasks(TODAY),dn=L.filter(t=>t.done).length,cf=new Set(),C=conflictsOf(L);C.forEach(c=>{cf.add(c.a.id);cf.add(c.b.id)});const ld=loadOf(TODAY);
@@ -167,12 +171,12 @@ function rv(k,v){(S.review[TODAY]=S.review[TODAY]||{})[k]=v;save()}
 function streak(h){let n=0,d=h.log.includes(TODAY)?TODAY:addDays(TODAY,-1);while(h.log.includes(d)){n++;d=addDays(d,-1)}return n}
 function vMe(){
  return `<h1>我的</h1>${acct()}${shop()}
- <div class="row"><h2 class="sp">🔥 习惯打卡</h2><button class="btn sm ghost" onclick="habitSheet()">新建</button></div>
+ <div class="row" id="habits-section"><h2 class="sp">🔥 习惯打卡</h2><button class="btn sm ghost" onclick="habitSheet()">新建</button></div>
  <div class="card">${S.habits.map(h=>`<div class="task"><button class="chk ${h.log.includes(TODAY)?'on':''}" onclick="ck('${h.id}')">${h.log.includes(TODAY)?'✓':''}</button><div class="sp">${esc(h.name)}<div class="mut">连续 ${streak(h)} 天 · 累计 ${h.log.length} 次</div></div><button class="x" onclick="delHabit('${h.id}')">🗑</button></div>`).join('')||'<div class="empty">🌱 还没有习惯</div>'}</div>
- <div class="row"><h2 class="sp">💭 灵感速记</h2><button class="btn sm ghost" onclick="noteSheet()">记一条</button></div>
- <div class="card">${S.notes.map(n=>`<div class="task"><div class="sp">${esc(n.text)}<div class="mut">${n.d}</div></div><button class="x" onclick="delNote('${n.id}')">🗑</button></div>`).join('')||'<div class="empty">还没有灵感</div>'}</div>
+ <div class="row"><h2 class="sp">💭 灵感速记</h2><button class="btn sm ghost" onclick="notesSheet()">查看全部</button><button class="btn sm ghost" onclick="noteSheet()">记一条</button></div>
+ <div class="card">${S.notes.map(n=>`<div class="task" onclick="viewNote('${n.id}')" style="cursor:pointer"><div class="sp"><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;word-break:break-word">${esc(n.text)}</div><div class="mut">${n.d}</div></div><button class="x" onclick="event.stopPropagation();delNote('${n.id}')">🗑</button></div>`).join('')||'<div class="empty">还没有灵感</div>'}</div>
  <h2>个性化</h2><div class="card"><label>问候名字</label><input value="${esc(S.greet)}" oninput="S.greet=this.value;save()"><label>主题色</label><div class="dots">${[['apple','#2fb58a'],['pink','#ec6d98'],['warm','#f09a43'],['night','#2a7f86']].map(a=>`<i class="${S.accent===a[0]?'on':''}" style="background:${a[1]}" onclick="S.accent='${a[0]}';save();render()"></i>`).join('')}</div></div>
- <div class="card"><button class="btn ghost sm" onclick="demo()">加载示例数据（演示用）</button> <button class="btn ghost sm" onclick="if(confirm('清空所有本地数据？')){LS.removeItem(K);location.reload()}">清空数据</button><div class="mut" style="margin-top:8px">账号与积分由服务端保存，换设备登录后余额一致；任务、习惯等计划数据暂存本机浏览器（演示用）。AI 助手、数据解读、计划调整由服务端 AI 提供。</div></div>`}
+ <div class="card"><button class="btn ghost sm" onclick="demo()">加载示例数据（演示用）</button> <button class="btn ghost sm" onclick="if(confirm('清空所有本地数据？')){LS.removeItem(K);location.reload()}">清空数据</button><div class="mut" style="margin-top:8px">账号、积分、任务、目标、复盘由服务端保存，换设备登录后一致；习惯、灵感、健康、穿搭、知识等暂存本机浏览器。AI 助手、数据解读、计划调整由服务端 AI 提供。</div></div>`}
 function ck(id){const h=S.habits.find(x=>x.id===id);h.log=h.log.includes(TODAY)?h.log.filter(d=>d!==TODAY):h.log.concat(TODAY);if(h.log.includes(TODAY))addPts(1,'习惯打卡');save();render()}
 function delHabit(id){S.habits=S.habits.filter(h=>h.id!==id);save();render()}
 function delNote(id){S.notes=S.notes.filter(n=>n.id!==id);save();render()}
@@ -191,7 +195,10 @@ function addGoal(){const n=$('#g-n').value.trim();if(!n)return;S.goals.push({id:
 function habitSheet(){openSheet(`<h2 style="margin-top:0">新建习惯</h2><label>习惯名称</label><input id="h-n" placeholder="例如：背 20 个单词"><div class="row" style="margin-top:14px"><button class="btn ghost sp" onclick="closeSheet()">取消</button><button class="btn sp" onclick="addHabit()">保存</button></div>`)}
 function addHabit(){const n=$('#h-n').value.trim();if(!n)return;S.habits.push({id:uid(),name:n,log:[]});save();closeSheet();go('me')}
 function noteSheet(){openSheet(`<h2 style="margin-top:0">灵感速记</h2><textarea id="n-t" rows="4"></textarea><div class="row" style="margin-top:14px"><button class="btn ghost sp" onclick="closeSheet()">取消</button><button class="btn sp" onclick="addNote()">保存</button></div>`)}
-function addNote(){const v=$('#n-t').value.trim();if(!v)return;S.notes.unshift({id:uid(),text:v,d:TODAY});save();closeSheet();render();toast('已记下')}
+function addNote(){const v=$('#n-t').value.trim();if(!v)return;S.notes.unshift({id:uid(),text:v,d:TODAY});save();closeSheet();render();notesSheet();toast('已记下')}
+function notesSheet(){openSheet(`<h2 style="margin-top:0">灵感速记</h2><div class="mut">共 ${S.notes.length} 条，点击卡片查看完整内容</div>${S.notes.length?S.notes.map(n=>`<div class="card" style="margin-top:8px;cursor:pointer" onclick="viewNote('${n.id}')"><div class="mut">${n.d}</div><div style="white-space:pre-wrap;word-break:break-word;margin-top:4px">${esc(n.text)}</div></div>`).join(''):'<div class="empty">还没有灵感</div>'}<button class="btn" style="width:100%;margin-top:12px" onclick="noteSheet()">+ 新增灵感</button>`)}
+function viewNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;openSheet(`<h2 style="margin-top:0">灵感详情</h2><div class="mut">${n.d}</div><div style="white-space:pre-wrap;word-break:break-word;margin-top:8px">${esc(n.text)}</div><div class="row" style="margin-top:14px"><button class="btn ghost sp" onclick="notesSheet()">返回列表</button><button class="btn ghost sp" onclick="delNote('${n.id}');notesSheet()">删除</button></div>`)}
+function goHabits(){go('me');setTimeout(()=>{const el=document.getElementById('habits-section');if(el)el.scrollIntoView({block:'start'})},60)}
 function showFix(d){const f=fixPlan(d);if(!f)return toast('该日没有冲突');
  openSheet(`<h2 style="margin-top:0">调整建议</h2><div class="mut">规则分析，不是 AI。应用前不会改动你的计划。</div><div class="card" style="margin-top:10px"><b>调整前</b><div>${esc(f.fx.title)} ${f.fx.s}-${f.fx.e}</div><div style="color:var(--warn)">${esc(f.mv.title)} ${f.mv.s}-${f.mv.e}（重叠）</div></div>${f.ns===null?'<div class="warn">当天已没有足够空闲时段，建议删减或改到别的日期。</div>':`<div class="card soft"><b>调整后</b><div>${esc(f.fx.title)} ${f.fx.s}-${f.fx.e}</div><div>${esc(f.mv.title)} <b>${mt(f.ns)}-${mt(f.ns+f.dur)}</b></div></div>`}<div class="row"><button class="btn ghost sp" onclick="closeSheet()">暂不调整</button>${f.ns===null?'':`<button class="btn sp" onclick="applyFix('${d}')">确认调整</button>`}</div>`)}
 function applyFix(d){const f=fixPlan(d);if(!f||f.ns===null)return;f.mv.s=mt(f.ns);f.mv.e=mt(f.ns+f.dur);save();closeSheet();render();toast('已调整')}
@@ -209,10 +216,10 @@ function genDraft(){
  drawDraft()}
 function drawDraft(){$('#a-out').innerHTML=`<h2>计划草案（${draft.length} 项，可编辑）</h2>`+draft.map(x=>`<div class="card"><div class="row"><input value="${esc(x.title)}" oninput="draft.find(y=>y.id==='${x.id}').title=this.value"><button class="x" onclick="draft=draft.filter(y=>y.id!=='${x.id}');drawDraft()">✕</button></div><div class="mut">${dlabel(x.date)} ${x.s}-${x.e}<br>理由：${x.why}</div></div>`).join('')+`<button class="btn" style="width:100%" onclick="confirmDraft()">确认并写入日程</button>`}
 function confirmDraft(){const ok=draft.filter(x=>x.title.trim());if(!ok.length)return toast('草案为空');ok.forEach(x=>{x.title=x.title.trim();delete x.why;S.tasks.push(x)});save();draft=[];closeSheet();go('plan');toast('已写入 '+ok.length+' 项')}
-function adjustForm(){return `<div class="mut">AI 会读取你的长期目标、未来 7 天计划和最近 7 天完成情况，给出调整建议（只分析，不会自动改你的计划）。</div><div id="adj-out"></div><button class="btn" style="width:100%;margin-top:14px" onclick="runAdjust()">生成调整建议</button>`}
+function adjustForm(){return `<div class="mut">AI 会读取你的长期目标、未来 7 天计划和最近 7 天完成情况，给出调整建议（只分析，不会自动改你的计划）。</div><div class="mut">每次调整消耗 2 积分。</div><div id="adj-out"></div><button class="btn" style="width:100%;margin-top:14px" onclick="runAdjust()">生成调整建议</button>`}
 function adjustSheet(){openSheet(adjustForm())}
 function planSheet(tab){tab=tab||'create';const seg=`<div class="seg"><button class="${tab==='create'?'on':''}" onclick="planSheet('create')">制定计划</button><button class="${tab==='adjust'?'on':''}" onclick="planSheet('adjust')">调整计划</button></div>`;openSheet(`<h2 style="margin-top:0">AI 计划助手</h2>`+seg+(tab==='adjust'?adjustForm():aiForm()))}
-async function runAdjust(){const o=$('#adj-out');o.innerHTML='<div class="mut">分析中…</div>';const goals=S.goals.map(g=>({name:g.name,due:g.due,progress:g.p}));const plan=[0,1,2,3,4,5,6].flatMap(i=>dayTasks(addDays(TODAY,i)).map(t=>({date:t.date,start:t.s,end:t.e,title:t.title,done:t.done})));const days=[];for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),L=S.tasks.filter(t=>t.date===d);days.push({date:d,total:L.length,done:L.filter(t=>t.done).length})}try{const r=await api('/api/ai/adjust',{method:'POST',body:JSON.stringify({input:{goals,next7days:plan,last7days:days}})});o.innerHTML=`<div class="card soft" style="margin-top:10px"><b>总体判断</b><div style="margin-top:6px">${esc(r.summary||'')}</div></div>`+((r.changes||[]).map(c=>`<div class="card" style="margin-top:8px"><b>${esc(c.title||'')}</b><div class="mut" style="margin-top:4px">${esc(c.detail||'')}</div></div>`).join(''))+((r.suggestions||[]).length?`<div class="card" style="margin-top:8px"><b>建议</b><div class="mut">${(r.suggestions||[]).map(esc).join('；')}</div></div>`:'')}catch(e){o.innerHTML='<div class="warn">'+(e&&e.message?e.message:'AI 暂时不可用，请稍后再试')+'</div>'}}
+async function runAdjust(){const o=$('#adj-out');if(S.pts<2){o.innerHTML='<div class="warn">积分不足：AI 计划调整需要 2 积分。</div>';return}o.innerHTML='<div class="mut">分析中…</div>';const goals=S.goals.map(g=>({name:g.name,due:g.due,progress:g.p}));const plan=[0,1,2,3,4,5,6].flatMap(i=>dayTasks(addDays(TODAY,i)).map(t=>({date:t.date,start:t.s,end:t.e,title:t.title,done:t.done})));const days=[];for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),L=S.tasks.filter(t=>t.date===d);days.push({date:d,total:L.length,done:L.filter(t=>t.done).length})}try{const r=await api('/api/ai/adjust',{method:'POST',body:JSON.stringify({input:{goals,next7days:plan,last7days:days}})});spend(2,'AI 计划调整');o.innerHTML=`<div class="card soft" style="margin-top:10px"><b>总体判断</b><div style="margin-top:6px">${esc(r.summary||'')}</div></div>`+((r.changes||[]).map(c=>`<div class="card" style="margin-top:8px"><b>${esc(c.title||'')}</b><div class="mut" style="margin-top:4px">${esc(c.detail||'')}</div></div>`).join(''))+((r.suggestions||[]).length?`<div class="card" style="margin-top:8px"><b>建议</b><div class="mut">${(r.suggestions||[]).map(esc).join('；')}</div></div>`:'')}catch(e){o.innerHTML='<div class="warn">'+(e&&e.message?e.message:'AI 暂时不可用，请稍后再试')+'</div>'}}
 /* ---- 数据可视化 ---- */
 const PAL=['#2fb58a','#ec6d98','#f09a43','#5b8def','#a27be8'];
 function vizCards(){const done=S.tasks.filter(t=>t.done);if(done.length<3)return '';
@@ -279,10 +286,20 @@ async function doLogin(){const u=$('#l-u').value.trim(),p=$('#l-p').value,w=$('#
  if(lm==='admin'){try{const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});if(r.user&&r.user.role==='admin'){TOKEN=r.token||'';return enter(u,'admin',TOKEN,r.user.points)}}catch(e){}return err('管理员账号或密码不对')}
  if(reg){try{const r=await api('/api/register',{method:'POST',body:JSON.stringify({username:u,password:p})});TOKEN=r.token||'';return enter(r.user.username||u,'user',TOKEN,r.user.points)}catch(e){return err(e.message||'注册失败')}}
  try{const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});TOKEN=r.token||'';enter(r.user.username,r.user.role||'user',TOKEN,r.user.points)}catch(e){err(e.message||'账号或密码错误')}}
-function enter(name,role,token,points){ROLE=role;ME=name;if(token)TOKEN=token;try{LS.setItem('yunduo_token',TOKEN||'');LS.setItem('yunduo_session',role+':'+name)}catch(e){}$('#login').style.display='none';
+async function enter(name,role,token,points){ROLE=role;ME=name;if(token)TOKEN=token;try{LS.setItem('yunduo_token',TOKEN||'');LS.setItem('yunduo_session',role+':'+name)}catch(e){}$('#login').style.display='none';
  if(role==='admin'){$('#fab').style.display='none';$('#splash').style.display='none';return renderAdmin()}
- K='yunduo_u_'+name;loadS();if(typeof points==='number')S.pts=points;view='home';$('#fab').style.display='';splash();$('#splash').style.display='flex';render()}
-function logout(){api('/api/logout',{method:'POST'}).catch(()=>{});try{LS.removeItem('yunduo_session');LS.removeItem('yunduo_token')}catch(e){}TOKEN='';ROLE=null;ME=null;$('#aip').style.display='none';AIM.length=1;AIINS=null;$('#main').innerHTML='';$('#nav').innerHTML='';lm='user';loginUI()}
+ K='yunduo_u_'+name;loadS();if(typeof points==='number')S.pts=points;
+ WS_UID++;
+ $('#splash').style.display='flex';$('#splash').innerHTML='<div class="cloud">☁️</div><h2>正在加载云端数据…</h2>';
+ await loadWorkspace(TOKEN,name,WS_UID);
+ view='home';$('#fab').style.display='';splash();$('#splash').style.display='flex';render()}
+async function logout(){
+ if(WS_TIMER){clearTimeout(WS_TIMER);WS_TIMER=null}
+ if(ROLE==='user'&&TOKEN){await Promise.race([syncWorkspace(),new Promise(r=>setTimeout(r,1500))])}
+ WS_UID++;
+ api('/api/logout',{method:'POST'}).catch(()=>{});
+ try{LS.removeItem('yunduo_session');LS.removeItem('yunduo_token')}catch(e){}
+ TOKEN='';ROLE=null;ME=null;setSyncState('');$('#aip').style.display='none';AIM.length=1;AIINS=null;$('#main').innerHTML='';$('#nav').innerHTML='';lm='user';loginUI()}
 async function boot(){$('#splash').style.display='none';let s='';try{s=LS.getItem('yunduo_session')||''}catch(e){}const i=s.indexOf(':'),role=s.slice(0,i),name=s.slice(i+1);TOKEN=LS.getItem('yunduo_token')||'';
  if(!TOKEN)return loginUI();
  try{const r=await api('/api/me');if(r.user)return enter(name,r.user.role||'user',TOKEN,r.user.points)}catch(e){}
@@ -299,7 +316,7 @@ async function grantPts(n){const v=parseInt(prompt('给 '+n+' 发放多少积分
 function admDel(n){if(!confirm('删除用户 '+n+' 及其数据？'))return;saveUsers(users().filter(a=>a.name!==n));try{LS.removeItem('yunduo_u_'+n)}catch(e){}renderAdmin()}
 function addPts(n,why){const e=S.ptlog.filter(l=>l.d===TODAY&&l.n>0&&!l.sys).reduce((a,l)=>a+l.n,0),g=Math.min(n,10-e);if(g<=0)return;S.pts+=g;S.ptlog.unshift({d:TODAY,n:g,why});save();api('/api/points/change',{method:'POST',body:JSON.stringify({amount:g,reason:why})}).then(r=>{S.pts=r.points;save()}).catch(e=>toast('积分同步失败：'+(e.message||'网络错误')))}
 function acct(){const u=users().find(a=>a.name===ME)||{},tk=S.tasks;return `<div class='card soft'><div class='row'><span style='font-size:40px'>☁️</span><div class='sp'><b>${esc(ME)}</b> <span class='tag'>用户</span><div class='mut'>注册于 ${u.created||'-'}</div></div><button class='btn ghost sm' onclick=logout()>退出</button></div><div class='grid' style='margin-top:10px'><div><b>${tk.length}</b><div class='mut'>任务（完成 ${tk.filter(t=>t.done).length}）</div></div><div><b>${S.pts}</b><div class='mut'>积分</div></div><div><b>${S.habits.length}</b><div class='mut'>习惯</div></div><div><b>${S.notes.length}</b><div class='mut'>灵感</div></div></div></div>`}
-function shop(){return `<h2>💎 积分与 AI 额度</h2><div class='card soft'><b>我的积分：${S.pts}</b><div class='mut'>用途：AI 助手每次对话 1 积分，AI 数据解读 2 积分；规则版「制定计划」免费。</div><div class='mut'>获取：注册赠送 100 分；完成任务 +2、习惯打卡 +1、运动记录 +1，每天最多 10 分；也可由管理员发放。</div></div><div class='card'><b>充值</b><div class='mut'>暂未开放。真实收款需要支付资质和后端支持，目前请联系管理员发放积分。</div></div><div class='card'><b>积分明细</b>${S.ptlog.slice(0,8).map(l=>`<div class='mut'>${l.d} ${l.n>0?'+':''}${l.n} ${esc(l.why)}</div>`).join('')||"<div class='mut'>暂无记录</div>"}</div>`}
+function shop(){return `<h2>💎 积分与 AI 额度</h2><div class='card soft'><b>我的积分：${S.pts}</b><div class='mut'>用途：AI 助手每次对话 1 积分，AI 数据解读 2 积分，AI 计划调整 2 积分；规则版「制定计划」免费。</div><div class='mut'>获取：注册赠送 100 分；完成任务 +2、习惯打卡 +1、运动记录 +1，每天最多 10 分；也可由管理员发放。</div></div><div class='card'><b>充值</b><div class='mut'>暂未开放。真实收款需要支付资质和后端支持，目前请联系管理员发放积分。</div></div><div class='card'><b>积分明细</b>${S.ptlog.slice(0,8).map(l=>`<div class='mut'>${l.d} ${l.n>0?'+':''}${l.n} ${esc(l.why)}</div>`).join('')||"<div class='mut'>暂无记录</div>"}</div>`}
 function spend(n,why){if(S.pts<n)return false;S.pts-=n;S.ptlog.unshift({d:TODAY,n:-n,why,sys:true});save();api('/api/points/change',{method:'POST',body:JSON.stringify({amount:-n,reason:why})}).then(r=>{S.pts=r.points;save()}).catch(e=>toast('积分同步失败：'+(e.message||'网络错误')));return true}
 function healthLine(){const p=S.health.p;return p?'BMI '+(p.w/((p.h/100)**2)).toFixed(1):'BMI · 运动打卡'}
 function healthSheet(){const p=S.health.p||{},ex=S.health.ex;let c='';
@@ -310,7 +327,7 @@ function healthSheet(){const p=S.health.p||{},ex=S.health.ex;let c='';
 function saveProfile(){const h=+$('#hp-h').value,w=+$('#hp-w').value,a=+$('#hp-a').value;if(!(h>=100&&h<=230&&w>=20&&w<=250&&a>=10&&a<=100))return toast('请填写合理的身高、体重和年龄');S.health.p={h,w,a,g:$('#hp-g').value,k:+$('#hp-k').value};save();healthSheet();render()}
 function addEx(){const m=+$('#ex-m').value;if(!(m>=1&&m<=600))return toast('时长请填 1-600 分钟');S.health.ex.push({d:TODAY,t:$('#ex-t').value,m});addPts(1,'运动记录');save();healthSheet();render();toast('已打卡')}
 const WC=['上衣','裤装','外套','鞋子','其他'],WS=['四季','春秋','夏','冬'];
-function outfitSheet(){const W=S.wardrobe;openSheet(`<h2 style='margin-top:0'>穿搭助手</h2><div class='card'><b>录入衣物</b><input id='o-n' placeholder='名称，如：白衬衫' style='margin-top:8px'><div class='row' style='margin-top:8px'><select id='o-c'>${WC.map(x=>`<option>${x}</option>`).join('')}</select><select id='o-s'>${WS.map(x=>`<option>${x}</option>`).join('')}</select><input id='o-k' placeholder='颜色'></div><button class='btn sm' style='margin-top:8px' onclick=addCloth()>添加</button></div><div class='card'><b>衣橱 ${W.length} 件</b><div class='mut'>${WC.map(c=>c+' '+W.filter(x=>x.c===c).length).join(' · ')}</div>${W.map(x=>`<div class='task'><div class='sp'>${esc(x.n)}<div class='mut'>${x.c} · ${x.s}${x.k?' · '+esc(x.k):''}</div></div><button class='x' data-i=${x.id} onclick=delCloth(this.dataset.i)>🗑</button></div>`).join('')}</div><div class='card'><b>今日穿搭</b><div class='row' style='margin-top:8px'><input id='o-t' type='number' placeholder='今天气温 ℃'><select id='o-o'>${['日常','上课','运动','约会'].map(x=>`<option>${x}</option>`).join('')}</select></div><button class='btn sm' style='margin-top:8px' onclick=genOutfit()>生成方案</button><div id='o-out'></div></div>`)}
+function outfitSheet(){ensureWardrobe();const W=S.wardrobe;openSheet(`<h2 style='margin-top:0'>穿搭助手</h2><div class='card'><b>录入衣物</b><input id='o-n' placeholder='名称，如：白衬衫' style='margin-top:8px'><div class='row' style='margin-top:8px'><select id='o-c'>${WC.map(x=>`<option>${x}</option>`).join('')}</select><select id='o-s'>${WS.map(x=>`<option>${x}</option>`).join('')}</select><input id='o-k' placeholder='颜色'></div><button class='btn sm' style='margin-top:8px' onclick=addCloth()>添加</button></div><div class='card'><div class='row'><b class='sp'>衣橱 ${W.length} 件</b><button class='btn ghost sm' onclick="restoreWardrobe()">恢复预设</button></div><div class='mut'>${WC.map(c=>c+' '+W.filter(x=>x.c===c).length).join(' · ')}</div>${WS.map(s=>{const items=W.filter(x=>x.s===s);return items.length?`<div class='mut' style='margin-top:8px'>${s}</div>`+items.map(x=>`<div class='task'><div class='sp'>${esc(x.n)}<div class='mut'>${x.c}${x.k?' · '+esc(x.k):''}</div></div><button class='x' data-i=${x.id} onclick=delCloth(this.dataset.i)>🗑</button></div>`).join(''):''}).join('')}</div><div class='card'><b>今日穿搭</b><div class='row' style='margin-top:8px'><input id='o-t' type='number' placeholder='今天气温 ℃'><select id='o-o'>${['日常','上课','运动','约会'].map(x=>`<option>${x}</option>`).join('')}</select></div><button class='btn sm' style='margin-top:8px' onclick=genOutfit()>生成方案</button><div id='o-out'></div></div>`)}
 function addCloth(){const n=$('#o-n').value.trim();if(!n)return toast('请填写衣物名称');S.wardrobe.push({id:uid(),n:n.slice(0,30),c:$('#o-c').value,s:$('#o-s').value,k:$('#o-k').value.trim().slice(0,10)});save();outfitSheet();render()}
 function delCloth(id){S.wardrobe=S.wardrobe.filter(x=>x.id!==id);save();outfitSheet();render()}
 function genOutfit(){const t=+$('#o-t').value,o=$('#o-out');if($('#o-t').value===''||isNaN(t))return o.innerHTML="<div class='warn'>请输入今天的大致气温。</div>";
@@ -373,6 +390,104 @@ function addBook(){const t=prompt('书名');if(!t)return;const total=parseInt(pr
 function setBook(id,v){const b=S.knowledge.books.find(x=>x.id===id);if(b){b.progress=+v;save()}}
 function delBook(id){S.knowledge.books=S.knowledge.books.filter(x=>x.id!==id);save();knowledgeSheet('read')}
 function kReadDone(){if(S.knowledge.readDate===TODAY)return;S.knowledge.readDate=TODAY;addPts(1,'阅读打卡');save();knowledgeSheet('read');toast('阅读打卡 +1 积分')}
+/* ---- 工作区云同步 ---- */
+let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0;
+function setSyncState(t){const el=$('#sync-state');if(el)el.textContent=t||''}
+function backupLocal(name){try{LS.setItem('yunduo_backup_'+name+'_'+Date.now(),JSON.stringify(S))}catch(e){}}
+function scheduleSync(){if(ROLE!=='user'||!TOKEN)return;if(WS_TIMER)clearTimeout(WS_TIMER);WS_TIMER=setTimeout(()=>{WS_TIMER=null;syncWorkspace()},800)}
+function applyCloud(r){S.tasks=Array.isArray(r.tasks)?r.tasks:[];S.goals=Array.isArray(r.goals)?r.goals:[];S.review=(r.review&&typeof r.review==='object')?r.review:{}}
+async function syncWorkspace(){
+ if(ROLE!=='user'||!TOKEN)return;
+ if(WS_BUSY){WS_DIRTY=true;return}
+ const token=TOKEN,uid=WS_UID;
+ WS_BUSY=true;WS_DIRTY=false;setSyncState('同步中…');
+ try{
+  const r=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+token},body:JSON.stringify({baseRev:WS_REV,tasks:S.tasks,goals:S.goals,review:S.review})});
+  if(uid!==WS_UID)return;
+  WS_REV=Number(r.rev)||WS_REV+1;setSyncState('云端已同步');
+ }catch(e){
+  if(uid!==WS_UID)return;
+  if(e.status===409){await resolveConflict(token,uid)}
+  else{setSyncState('云端未同步');toast('云端同步失败，数据已保存在本机')}
+ }finally{
+  WS_BUSY=false;
+  if(WS_DIRTY&&uid===WS_UID)scheduleSync();
+ }
+}
+async function resolveConflict(token,uid){
+ try{
+  const r=await api('/api/workspace',{headers:{Authorization:'Bearer '+token}});
+  if(uid!==WS_UID)return;
+  WS_REV=Number(r.rev)||0;backupLocal(ME);
+  const loadCloud=confirm('云端数据已被其他设备更新。\n已备份本地数据。\n\n确定加载云端数据吗？\n取消 = 保留本地并覆盖云端。');
+  if(loadCloud){applyCloud(r);saveLocal();render();setSyncState('云端已同步')}
+  else{
+   const up=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+token},body:JSON.stringify({baseRev:WS_REV,tasks:S.tasks,goals:S.goals,review:S.review})});
+   if(uid===WS_UID){WS_REV=Number(up.rev)||WS_REV+1;setSyncState('云端已同步')}
+  }
+ }catch(e){
+  if(uid===WS_UID){setSyncState('云端未同步');toast('冲突处理失败，本地数据已保留')}
+ }
+}
+async function loadWorkspace(token,name,uid){
+ try{
+  const r=await api('/api/workspace',{headers:{Authorization:'Bearer '+token}});
+  if(uid!==WS_UID)return;
+  WS_REV=Number(r.rev)||0;
+  const localHas=(S.tasks&&S.tasks.length)||(S.goals&&S.goals.length)||(S.review&&Object.keys(S.review).length);
+  if(WS_REV===0){
+   if(localHas){
+    backupLocal(name);
+    try{
+     const up=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+token},body:JSON.stringify({baseRev:0,tasks:S.tasks,goals:S.goals,review:S.review})});
+     if(uid===WS_UID){WS_REV=Number(up.rev)||1;setSyncState('云端已同步')}
+    }catch(e){
+     if(uid!==WS_UID)return;
+     if(e.status===409){await resolveConflict(token,uid)}
+     else{setSyncState('云端未同步');toast('本地数据导入失败，已保留在本机')}
+    }
+   }else setSyncState('云端已同步');
+   return;
+  }
+  if(localHas){
+   backupLocal(name);
+   const loadCloud=confirm('云端已有数据，本地也有数据。\n已自动备份本地数据。\n\n确定加载云端数据吗？\n取消 = 保留本地并覆盖云端。');
+   if(loadCloud){applyCloud(r);saveLocal();render();setSyncState('云端已同步')}
+   else{
+    const up=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+token},body:JSON.stringify({baseRev:WS_REV,tasks:S.tasks,goals:S.goals,review:S.review})});
+    if(uid===WS_UID){WS_REV=Number(up.rev)||WS_REV+1;setSyncState('云端已同步')}
+   }
+  }else{applyCloud(r);saveLocal();render();setSyncState('云端已同步')}
+ }catch(e){
+  if(uid!==WS_UID)return;
+  setSyncState('云端未同步');toast('云端加载失败，已保留本地数据');
+ }
+}
+window.addEventListener('storage',e=>{if(e.key===K&&ROLE==='user'){loadS();render();toast('数据已从其他标签页更新')}});
+const PRESET_WARDROBE=[
+ {n:'白衬衫',c:'上衣',s:'四季',k:'白色'},
+ {n:'黑色T恤',c:'上衣',s:'夏',k:'黑色'},
+ {n:'灰色卫衣',c:'上衣',s:'春秋',k:'灰色'},
+ {n:'高领毛衣',c:'上衣',s:'冬',k:'米色'},
+ {n:'浅蓝衬衫',c:'上衣',s:'春秋',k:'浅蓝'},
+ {n:'直筒牛仔裤',c:'裤装',s:'四季',k:'蓝色'},
+ {n:'黑色西裤',c:'裤装',s:'四季',k:'黑色'},
+ {n:'短裤',c:'裤装',s:'夏',k:'卡其'},
+ {n:'加绒长裤',c:'裤装',s:'冬',k:'深灰'},
+ {n:'卡其风衣',c:'外套',s:'春秋',k:'卡其'},
+ {n:'黑色西装外套',c:'外套',s:'春秋',k:'黑色'},
+ {n:'羽绒服',c:'外套',s:'冬',k:'藏青'},
+ {n:'牛仔夹克',c:'外套',s:'春秋',k:'蓝色'},
+ {n:'小白鞋',c:'鞋子',s:'四季',k:'白色'},
+ {n:'黑色皮鞋',c:'鞋子',s:'四季',k:'黑色'},
+ {n:'凉鞋',c:'鞋子',s:'夏',k:'棕色'},
+ {n:'雪地靴',c:'鞋子',s:'冬',k:'棕色'},
+ {n:'围巾',c:'其他',s:'冬',k:'灰色'},
+ {n:'棒球帽',c:'其他',s:'夏',k:'黑色'}
+];
+function ensureWardrobe(){if(S.wardrobe.length)return;PRESET_WARDROBE.forEach(x=>S.wardrobe.push({id:uid(),...x}));save()}
+function restoreWardrobe(){S.wardrobe=PRESET_WARDROBE.map(x=>({id:uid(),...x}));save();outfitSheet();toast('已恢复预设衣橱')}
+window.addEventListener('popstate',()=>{if($('#wrap').style.display==='flex'){$('#wrap').style.display='none';SHEET_HISTORY=false}});
 boot();
 </script>
 </body>
