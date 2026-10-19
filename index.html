@@ -176,8 +176,8 @@ function vMe(){
  <div class="row"><h2 class="sp">💭 灵感速记</h2><button class="btn sm ghost" onclick="notesSheet()">查看全部</button><button class="btn sm ghost" onclick="noteSheet()">记一条</button></div>
  <div class="card">${S.notes.map(n=>`<div class="task" onclick="viewNote('${n.id}')" style="cursor:pointer"><div class="sp"><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;word-break:break-word">${esc(n.text)}</div><div class="mut">${n.d}</div></div><button class="x" onclick="event.stopPropagation();delNote('${n.id}')">🗑</button></div>`).join('')||'<div class="empty">还没有灵感</div>'}</div>
  <h2>个性化</h2><div class="card"><label>问候名字</label><input value="${esc(S.greet)}" oninput="S.greet=this.value;save()"><label>主题色</label><div class="dots">${[['apple','#2fb58a'],['pink','#ec6d98'],['warm','#f09a43'],['night','#2a7f86']].map(a=>`<i class="${S.accent===a[0]?'on':''}" style="background:${a[1]}" onclick="S.accent='${a[0]}';save();render()"></i>`).join('')}</div></div>
- <div class="card"><button class="btn ghost sm" onclick="demo()">加载示例数据（演示用）</button> <button class="btn ghost sm" onclick="if(confirm('清空所有本地数据？')){LS.removeItem(K);location.reload()}">清空数据</button><div class="mut" style="margin-top:8px">账号、积分、任务、目标、复盘由服务端保存，换设备登录后一致；习惯、灵感、健康、穿搭、知识等暂存本机浏览器。AI 助手、数据解读、计划调整由服务端 AI 提供。</div></div>`}
-function ck(id){const h=S.habits.find(x=>x.id===id);h.log=h.log.includes(TODAY)?h.log.filter(d=>d!==TODAY):h.log.concat(TODAY);if(h.log.includes(TODAY))addPts(1,'习惯打卡');save();render()}
+ ${shopDetails()}<div class="card"><button class="btn ghost sm" onclick="demo()">加载示例数据（演示用）</button> <button class="btn ghost sm" onclick="if(confirm('清空所有本地数据？')){LS.removeItem(K);location.reload()}">清空数据</button><div class="mut" style="margin-top:8px">账号、积分、任务、目标、复盘由服务端保存，换设备登录后一致；习惯、灵感、健康、穿搭、知识等暂存本机浏览器。AI 助手、数据解读、计划调整由服务端 AI 提供。</div></div>`}
+function ck(id){const h=S.habits.find(x=>x.id===id);const had=h.log.includes(TODAY);h.log=had?h.log.filter(d=>d!==TODAY):h.log.concat(TODAY);if(!had&&h.lastReward!==TODAY){h.lastReward=TODAY;addPts(1,'习惯打卡')}save();render()}
 function delHabit(id){S.habits=S.habits.filter(h=>h.id!==id);save();render()}
 function delNote(id){S.notes=S.notes.filter(n=>n.id!==id);save();render()}
 /* ---- 弹层 ---- */
@@ -314,10 +314,23 @@ async function delUser(name){if(!confirm('删除用户 '+name+' 及其积分记�
 function admToggle(n){const U=users(),u=U.find(a=>a.name===n);if(!u)return;u.disabled=!u.disabled;saveUsers(U);renderAdmin()}
 async function grantPts(n){const v=parseInt(prompt('给 '+n+' 发放多少积分？（1-1000）','10'),10);if(!(v>=1&&v<=1000))return;try{await api('/api/admin/grant',{method:'POST',body:JSON.stringify({username:n,amount:v})});toast('已发放 '+v+' 积分给 '+n);renderAdmin()}catch(e){toast(e.message||'发放失败')}}
 function admDel(n){if(!confirm('删除用户 '+n+' 及其数据？'))return;saveUsers(users().filter(a=>a.name!==n));try{LS.removeItem('yunduo_u_'+n)}catch(e){}renderAdmin()}
-function addPts(n,why){const e=S.ptlog.filter(l=>l.d===TODAY&&l.n>0&&!l.sys).reduce((a,l)=>a+l.n,0),g=Math.min(n,10-e);if(g<=0)return;S.pts+=g;S.ptlog.unshift({d:TODAY,n:g,why});save();api('/api/points/change',{method:'POST',body:JSON.stringify({amount:g,reason:why})}).then(r=>{S.pts=r.points;save()}).catch(e=>toast('积分同步失败：'+(e.message||'网络错误')))}
+function addPts(n,why){
+ const e=S.ptlog.filter(l=>l.d===TODAY&&l.n>0&&!l.sys).reduce((a,l)=>a+l.n,0),g=Math.min(n,10-e);
+ if(g<=0)return;
+ const entry={d:TODAY,n:g,why};
+ S.pts+=g;S.ptlog.unshift(entry);save();
+ api('/api/points/change',{method:'POST',body:JSON.stringify({amount:g,reason:why})}).then(r=>{S.pts=r.points;if(typeof r.granted==='number'){entry.n=r.granted}save()}).catch(e=>{S.pts-=g;S.ptlog=S.ptlog.filter(x=>x!==entry);save();toast(e.message||'积分同步失败')})
+}
 function acct(){const u=users().find(a=>a.name===ME)||{},tk=S.tasks;return `<div class='card soft'><div class='row'><span style='font-size:40px'>☁️</span><div class='sp'><b>${esc(ME)}</b> <span class='tag'>用户</span><div class='mut'>注册于 ${u.created||'-'}</div></div><button class='btn ghost sm' onclick=logout()>退出</button></div><div class='grid' style='margin-top:10px'><div><b>${tk.length}</b><div class='mut'>任务（完成 ${tk.filter(t=>t.done).length}）</div></div><div><b>${S.pts}</b><div class='mut'>积分</div></div><div><b>${S.habits.length}</b><div class='mut'>习惯</div></div><div><b>${S.notes.length}</b><div class='mut'>灵感</div></div></div></div>`}
-function shop(){return `<h2>💎 积分与 AI 额度</h2><div class='card soft'><b>我的积分：${S.pts}</b><div class='mut'>用途：AI 助手每次对话 1 积分，AI 数据解读 2 积分，AI 计划调整 2 积分；规则版「制定计划」免费。</div><div class='mut'>获取：注册赠送 100 分；完成任务 +2、习惯打卡 +1、运动记录 +1，每天最多 10 分；也可由管理员发放。</div></div><div class='card'><b>充值</b><div class='mut'>暂未开放。真实收款需要支付资质和后端支持，目前请联系管理员发放积分。</div></div><div class='card'><b>积分明细</b>${S.ptlog.slice(0,8).map(l=>`<div class='mut'>${l.d} ${l.n>0?'+':''}${l.n} ${esc(l.why)}</div>`).join('')||"<div class='mut'>暂无记录</div>"}</div>`}
-function spend(n,why){if(S.pts<n)return false;S.pts-=n;S.ptlog.unshift({d:TODAY,n:-n,why,sys:true});save();api('/api/points/change',{method:'POST',body:JSON.stringify({amount:-n,reason:why})}).then(r=>{S.pts=r.points;save()}).catch(e=>toast('积分同步失败：'+(e.message||'网络错误')));return true}
+function shop(){return `<h2>💎 积分与 AI 额度</h2><div class='card soft'><b>我的积分：${S.pts}</b><div class='mut'>用途：AI 助手每次对话 1 积分，AI 数据解读 2 积分，AI 计划调整 2 积分；规则版「制定计划」免费。</div><div class='mut'>获取：注册赠送 100 分；完成任务 +2、习惯打卡 +1、运动记录 +1、英文学习 +1、阅读打卡 +1，每天最多 10 分；也可由管理员发放。</div></div>`}
+function shopDetails(){return `<h2>💳 充值与明细</h2><div class='card'><b>充值</b><div class='mut'>暂未开放。真实收款需要支付资质和后端支持，目前请联系管理员发放积分。</div></div><div class='card'><b>积分明细</b>${S.ptlog.slice(0,8).map(l=>`<div class='mut'>${l.d} ${l.n>0?'+':''}${l.n} ${esc(l.why)}</div>`).join('')||"<div class='mut'>暂无记录</div>"}</div>`}
+function spend(n,why){
+ if(S.pts<n)return false;
+ const entry={d:TODAY,n:-n,why,sys:true};
+ S.pts-=n;S.ptlog.unshift(entry);save();
+ api('/api/points/change',{method:'POST',body:JSON.stringify({amount:-n,reason:why})}).then(r=>{S.pts=r.points;save()}).catch(e=>{S.pts+=n;S.ptlog=S.ptlog.filter(x=>x!==entry);save();toast(e.message||'积分同步失败')});
+ return true;
+}
 function healthLine(){const p=S.health.p;return p?'BMI '+(p.w/((p.h/100)**2)).toFixed(1):'BMI · 运动打卡'}
 function healthSheet(){const p=S.health.p||{},ex=S.health.ex;let c='';
  if(p.h){const b=p.w/((p.h/100)**2),r=10*p.w+6.25*p.h-5*p.a+(p.g==='m'?5:-161);c=`<div class='card soft'>BMI <b>${b.toFixed(1)}</b>（${b<18.5?'偏瘦':b<24?'正常':b<28?'偏重':'肥胖'}）<br>基础代谢约 ${Math.round(r)} kcal，每日消耗 TDEE 约 <b>${Math.round(r*p.k)}</b> kcal<div class='mut'>公式估算，仅供参考，不是医疗建议。</div></div>`}
