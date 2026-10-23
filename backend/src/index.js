@@ -1,7 +1,14 @@
 import { register } from "./api/register.js";
 import { login } from "./api/login.js";
 import { getAuthUser, getToken } from "./utils/auth.js";
-import { deleteUser, grantPoints, listUsers, setUserDisabled } from "./api/admin.js";
+import {
+  deleteUser,
+  grantPoints,
+  listAdminLogs,
+  listUsers,
+  recordAdminAction,
+  setUserDisabled,
+} from "./api/admin-audit.js";
 import { getWorkspace, putWorkspace } from "./api/workspace.js";
 import { changePoints, getPoints } from "./api/points.js";
 import { analyzeData, adjustPlan, chatAssistant } from "./api/ai.js";
@@ -234,9 +241,31 @@ export default {
         }
         const body = await request.json();
         const result = await updateAiConfig(env, admin, body);
+        if (result.success) {
+          await recordAdminAction(
+            env,
+            admin,
+            "ai_config_update",
+            "deepseek",
+            `${body?.clear === true ? "清除" : "更新"} AI 配置；model=${result.model || "unknown"}`,
+          );
+        }
         return json(result, { status: result.status || 200 });
       } catch (error) {
         console.error("更新 AI 配置失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/admin/logs" && request.method === "GET") {
+      try {
+        const admin = await getAuthUser(request, env);
+        if (!admin || admin.role !== "admin") {
+          return json({ success: false, message: "需要管理员身份" }, { status: 403 });
+        }
+        return json(await listAdminLogs(env, new URL(request.url).searchParams.get("limit")));
+      } catch (error) {
+        console.error("读取管理员日志失败", error);
         return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
       }
     }
@@ -251,11 +280,16 @@ export default {
         const username = decodeURIComponent(adminUserMatch[1]);
         if (request.method === "POST") {
           const body = await request.json();
-          const result = await setUserDisabled(env, username, Boolean(body?.disabled));
+          const result = await setUserDisabled(
+            env,
+            admin,
+            username,
+            Boolean(body?.disabled),
+          );
           return json(result, { status: result.status || 200 });
         }
         if (request.method === "DELETE") {
-          const result = await deleteUser(env, username);
+          const result = await deleteUser(env, admin, username);
           return json(result, { status: result.status || 200 });
         }
         return json({ success: false, message: "不支持的请求方法" }, { status: 405 });

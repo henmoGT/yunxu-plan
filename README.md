@@ -8,8 +8,10 @@
 - **AI 数据解读**：统计完成率、时间分配、冲突与负载，AI 输出总结、发现和可执行建议。
 - **内嵌 AI 问答**：结合用户日程上下文回答问题，可把建议转成任务草稿，确认后写入日程。
 - **任务与复盘**：任务增删改、完成勾选、时间冲突检测、每日负载分析、长期目标、习惯打卡、灵感速记。任务、目标、复盘以及健康、习惯、灵感、穿搭、知识等通过 `/api/workspace` 按登录用户同步到 D1。
+- **阅读、健康与穿搭**：书架支持笔记、标签、分类筛选、实时页数和阅读统计；健康模块支持运动模板、饮食记录与近 7 天趋势；穿搭根据气温、体感、天气、场景和活动强度评分。
 - **账户与积分**：注册登录、PBKDF2 密码哈希、Token 会话、服务端积分余额与流水、管理员发放积分。
-- **管理后台**：用户列表、积分发放、禁用/启用、删除用户。
+- **管理后台**：用户列表、积分发放、禁用/启用、删除用户、AI Key 配置和管理员操作日志。
+- **数据导出**：用户可导出全部数据、任务与目标、复盘与习惯或积分明细为 JSON 文件。
 
 ## 产品设计原型与当前实现范围
 
@@ -104,7 +106,21 @@ npx wrangler d1 execute yunxu-db --local --file=schema.sql
 npx wrangler dev
 ```
 
+已有本地数据库升级到管理员日志版本：
+
+```powershell
+npx wrangler d1 execute yunxu-db --local --file=migrations/0004_admin_logs.sql
+```
+
 推荐直接双击项目根目录的 `启动云序计划.bat`。启动器会等待服务真正就绪后再打开浏览器；如果发现旧的云序计划实例占用端口，会自动关闭它。
+
+仅检查运行环境可执行：
+
+```powershell
+node ..\scripts\start-yunxu.mjs --preflight
+```
+
+自检会检查 Node、Wrangler、cloudflared、管理员用户名、本地 D1、管理员角色和 AI Key 配置状态。
 
 - 电脑访问：<http://127.0.0.1:8787/>
 - 手机访问：`http://电脑局域网IP:8787`，例如 `http://192.168.1.20:8787`
@@ -157,6 +173,7 @@ cd backend
 npx wrangler login
 npx wrangler d1 execute yunxu-db --remote --file=schema.sql
 npx wrangler d1 execute yunxu-db --remote --file=migrations/0003_ai_config.sql
+npx wrangler d1 execute yunxu-db --remote --file=migrations/0004_admin_logs.sql
 npx wrangler secret put ADMIN_USERNAMES
 npx wrangler deploy
 ```
@@ -198,6 +215,7 @@ npx wrangler deploy
 | GET | `/api/admin/users` | 用户列表（管理员） |
 | POST | `/api/admin/grant` | 发放积分（管理员） |
 | GET/PUT | `/api/admin/ai-config` | 查看配置状态、保存或清除中转 AI Key（管理员） |
+| GET | `/api/admin/logs` | 查看管理员操作日志（管理员） |
 | POST/DELETE | `/api/admin/users/:username` | 禁用/删除用户（管理员） |
 
 ## 数据表
@@ -207,6 +225,7 @@ npx wrangler deploy
 - `point_logs`：积分变动流水
 - `workspaces`：按用户保存的全量数据快照（任务、目标、复盘、健康、习惯、灵感、穿搭、知识；`rev` 版本号）
 - `ai_config`：中转服务使用的 DeepSeek Key、模型和最近更新者
+- `admin_logs`：积分发放、用户状态、删除用户和 AI 配置修改的审计记录
 
 ## 修改记录
 
@@ -214,7 +233,7 @@ npx wrangler deploy
 
 ### 2026-10-23
 
-- **当前工作区（待提交）**：README 新增本地自托管与 Workers 远程部署双模式说明，并补充详细修改记录。
+- **当前工作区（待提交）**：完善移动端交互、应用内确认、错误重试和数据导出；阅读新增笔记、标签、分类筛选和统计；健康新增运动模板、饮食记录与趋势；穿搭新增天气、体感、活动强度和评分；管理员新增审计日志；启动器新增环境自检；新增隔离 D1 的浏览器端到端测试。
 - `be8df64` **完善穿搭与阅读体验**：穿搭加入温度、季节、场景评分和场景重点；阅读打卡等待服务端确认，积分达上限时给出准确提示；刷新后恢复上次页面；阅读进度支持实时页数、数字输入和震动反馈；移除最后的浏览器原生 `prompt()`。
 - `76b09cb` **优化提示与书架**：toast 移动到页面顶部并使用卡片式样式；书架加入应用内添加弹窗，按学习、成长、心理、文学和科技分类推荐书籍，支持跨分类批量添加。
 - `2bff2da` **云端冲突流程**：冲突时默认加载云端并自动备份本地快照，顶部 toast 提供“查看”和“撤销”，之后仍可明确选择云端或本地版本。
@@ -304,9 +323,14 @@ npx wrangler deploy
 ```powershell
 cd backend
 npx vitest run
+npm run test:e2e
 ```
 
-测试覆盖：状态接口、注册登录、鉴权、积分日上限、快照同步、版本冲突、AI 中转配置权限与密钥不回传等。当前 4 个测试文件共 21 个用例。
+后端测试覆盖状态接口、注册登录、鉴权、积分日上限、快照同步、版本冲突、AI 中转配置、密钥不回传和管理员日志。
+
+浏览器 E2E 使用隔离 D1 和本机 Microsoft Edge/Chrome，自动验证移动端登录、顶部 toast、应用内确认、数据导出、阅读笔记/标签/筛选/积分、健康记录、穿搭场景、跨设备同步、版本冲突、管理员 AI 配置、密钥隐藏和操作日志。
+
+当前后端为 5 个测试文件、23 个用例，浏览器 E2E 全部通过。
 
 ## 演示与评审
 

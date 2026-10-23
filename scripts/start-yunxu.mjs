@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { dirname, resolve } from 'node:path'
@@ -8,9 +8,11 @@ import { fileURLToPath } from 'node:url'
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const root = resolve(scriptDir, '..')
 const backend = resolve(root, 'backend')
+const wranglerBin = resolve(backend, 'node_modules', 'wrangler', 'bin', 'wrangler.js')
 const port = 8787
 const mode = process.argv[2] === '--public' ? 'public' : 'lan'
 const host = mode === 'lan' ? '0.0.0.0' : '127.0.0.1'
+const preflightOnly = process.argv.includes('--preflight')
 
 let wrangler = null
 let tunnel = null
@@ -141,6 +143,163 @@ function getLanAddresses() {
             : 3
     return rank(left) - rank(right)
   })
+}
+
+function commandExists(command) {
+  const result = spawnSync('where', [command], {
+    stdio: 'ignore',
+    windowsHide: true,
+    timeout: 3000,
+  })
+  return result.status === 0
+}
+
+function readAdminNames() {
+  const fromEnv = String(process.env.ADMIN_USERNAMES || '').trim()
+  if (fromEnv) return fromEnv
+  try {
+    const vars = readFileSync(resolve(backend, '.dev.vars'), 'utf8')
+    const match = vars.match(/^ADMIN_USERNAMES\s*=\s*(.+)$/m)
+    return match ? match[1].trim() : ''
+  } catch {
+    return ''
+  }
+}
+
+function hasEnvironmentValue(name) {
+  if (String(process.env[name] || '').trim()) return true
+  try {
+    const vars = readFileSync(resolve(backend, '.dev.vars'), 'utf8')
+    const match = vars.match(new RegExp(`^${name}\\s*=\\s*(.+)$`, 'm'))
+    return Boolean(match && match[1].trim())
+  } catch {
+    return false
+  }
+}
+
+function readLocalDatabaseStatus() {
+  const sql =
+    "SELECT (SELECT COUNT(*) FROM users WHERE role='admin') AS admins, (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM ai_config WHERE api_key != '') AS aiConfigured;"
+  const sqlPath = resolve(backend, '.wrangler', 'preflight-query.sql')
+  writeFileSync(sqlPath, sql, 'utf8')
+  const result = spawnSync(
+    process.execPath,
+    [
+      wranglerBin,
+      'd1',
+      'execute',
+      'yunxu-db',
+      '--local',
+      '--json',
+      `--file=${sqlPath}`,
+    ],
+    {
+      cwd: backend,
+      encoding: 'utf8',
+      timeout: 20000,
+      windowsHide: true,
+    },
+  )
+  try {
+    unlinkSync(sqlPath)
+  } catch {
+    /* the preflight query file is disposable */
+  }
+  if (result.status !== 0) return null
+  try {
+    const output = result.stdout || ''
+    const start = output.indexOf('[')
+    const end = output.lastIndexOf(']')
+    if (start === -1 || end < start) return null
+    const parsed = JSON.parse(output.slice(start, end + 1))
+    return parsed?.[0]?.results?.[0] || null
+  } catch {
+    return null
+  }
+}
+
+async function runPreflight() {
+  console.log('\n运行环境自检')
+  console.log('----------------------------------------')
+  const checks = []
+  const nodeMajor = Number(process.versions.node.split('.')[0])
+  checks.push({
+    ok: nodeMajor >= 18,
+    fatal: nodeMajor < 18,
+    text: `Node.js ${process.versions.node}`,
+  })
+  checks.push({
+    ok: existsSync(resolve(backend, 'node_modules', 'wrangler')),
+    fatal: !existsSync(resolve(backend, 'node_modules', 'wrangler')),
+    text: 'Wrangler 依赖',
+  })
+
+  if (mode === 'public') {
+    const binary = findCloudflared()
+    const available = existsSync(binary) || commandExists(binary)
+    checks.push({
+      ok: available,
+      fatal: !available,
+      text: 'cloudflared',
+    })
+  }
+
+  const adminNames = readAdminNames()
+  checks.push({
+    ok: Boolean(adminNames),
+    fatal: false,
+    text: adminNames
+      ? `管理员用户名：${adminNames}`
+      : '未配置 ADMIN_USERNAMES',
+  })
+  const portAvailable = await canUsePort()
+  checks.push({
+    ok: portAvailable,
+    fatal: !portAvailable,
+    text: portAvailable
+      ? `端口 ${port} 可用`
+      : `端口 ${port} 被占用，请关闭旧服务`,
+  })
+
+  const database = readLocalDatabaseStatus()
+  if (database) {
+    checks.push({
+      ok: Number(database.admins) > 0,
+      fatal: false,
+      text:
+        Number(database.admins) > 0
+          ? `数据库正常，管理员 ${database.admins} 个，用户 ${database.users} 个`
+          : '数据库中还没有管理员角色账号',
+    })
+    const aiConfigured =
+      Number(database.aiConfigured) > 0 ||
+      hasEnvironmentValue('DEEPSEEK_API_KEY')
+    checks.push({
+      ok: aiConfigured,
+      fatal: false,
+      text:
+        aiConfigured
+          ? 'DeepSeek Key 已配置'
+          : 'DeepSeek Key 未配置，请登录管理端设置',
+    })
+  } else {
+    checks.push({
+      ok: false,
+      fatal: false,
+      text: '无法读取本地 D1，请确认已执行数据库迁移',
+    })
+  }
+
+  for (const check of checks) {
+    console.log(`${check.ok ? '✓' : '! '} ${check.text}`)
+  }
+  console.log('----------------------------------------')
+
+  if (checks.some((check) => check.fatal)) {
+    console.error('自检未通过，缺少运行所需的必要组件。')
+    return false
+  }
+  return true
 }
 
 function firewallRuleExists(ruleName) {
@@ -435,9 +594,9 @@ async function waitReady() {
 
 function startWrangler() {
   wrangler = spawn(
-    'npx',
+    process.execPath,
     [
-      'wrangler',
+      wranglerBin,
       'dev',
       '--ip',
       host,
@@ -447,7 +606,7 @@ function startWrangler() {
     ],
     {
       cwd: backend,
-      shell: true,
+      shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     },
@@ -582,6 +741,12 @@ function startTunnel() {
 }
 
 async function main() {
+  if (preflightOnly) {
+    const passed = await runPreflight()
+    process.exitCode = passed ? 0 : 1
+    return
+  }
+
   if (mode === 'lan' && (await needsFirewallSetup())) {
     const configured = await configureFirewall()
     if (!configured) {
@@ -590,6 +755,11 @@ async function main() {
   }
 
   if (!(await ensurePortAvailable())) {
+    process.exitCode = 1
+    return
+  }
+
+  if (!(await runPreflight())) {
     process.exitCode = 1
     return
   }

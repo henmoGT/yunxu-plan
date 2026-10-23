@@ -1,0 +1,626 @@
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const scriptDir = dirname(fileURLToPath(import.meta.url))
+const root = resolve(scriptDir, '..')
+const backend = resolve(root, 'backend')
+const wranglerBin = resolve(backend, 'node_modules', 'wrangler', 'bin', 'wrangler.js')
+const runId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+const port = 20000 + (Date.now() % 10000)
+const debugPort = port + 1
+const stateDir = resolve(backend, '.wrangler', `e2e-state-${runId}`)
+const profileDir = resolve(backend, '.wrangler', `e2e-edge-${runId}`)
+const username = `admin`
+const password = `E2ePass-${runId}`
+const edgeCandidates = [
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+]
+const browserPath = edgeCandidates.find((candidate) => existsSync(candidate))
+
+let server = null
+let browser = null
+let client = null
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message)
+}
+
+function delay(ms) {
+  return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
+}
+
+function killTree(proc) {
+  if (!proc) return
+  try {
+    proc.kill()
+  } catch {
+    /* process may already be gone */
+  }
+  spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], {
+    stdio: 'ignore',
+    windowsHide: true,
+    timeout: 5000,
+  })
+}
+
+function killProcessOnPort(targetPort) {
+  const result = spawnSync('netstat', ['-ano'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 5000,
+  })
+  const processIds = new Set()
+  for (const line of String(result.stdout || '').split(/\r?\n/)) {
+    if (!line.includes(`:${targetPort}`) || !line.includes('LISTENING')) continue
+    const processId = line.trim().split(/\s+/).at(-1)
+    if (/^\d+$/.test(processId)) processIds.add(processId)
+  }
+  for (const processId of processIds) {
+    try {
+      process.kill(Number(processId))
+    } catch {
+      /* process may already be gone */
+    }
+    spawnSync('taskkill', ['/PID', processId, '/T', '/F'], {
+      stdio: 'ignore',
+      windowsHide: true,
+      timeout: 5000,
+    })
+  }
+}
+
+async function waitFor(check, timeout = 20000, interval = 250) {
+  const end = Date.now() + timeout
+  while (Date.now() < end) {
+    try {
+      if (await check()) return true
+    } catch {
+      /* retry */
+    }
+    await delay(interval)
+  }
+  return false
+}
+
+async function fetchJson(url, init) {
+  const response = await fetch(url, init)
+  const data = await response.json()
+  return { response, data }
+}
+
+class CdpClient {
+  constructor(url) {
+    this.url = url
+    this.id = 0
+    this.pending = new Map()
+  }
+
+  async connect() {
+    this.socket = new WebSocket(this.url)
+    await new Promise((resolveOpen, rejectOpen) => {
+      this.socket.addEventListener('open', resolveOpen, { once: true })
+      this.socket.addEventListener('error', rejectOpen, { once: true })
+    })
+    this.socket.addEventListener('message', (event) => {
+      const message = JSON.parse(event.data)
+      if (!message.id) return
+      const pending = this.pending.get(message.id)
+      if (!pending) return
+      this.pending.delete(message.id)
+      if (message.error) {
+        pending.reject(
+          new Error(`${pending.method}: ${message.error.message}`),
+        )
+      }
+      else pending.resolve(message.result)
+    })
+  }
+
+  send(method, params = {}) {
+    const id = ++this.id
+    return new Promise((resolveSend, rejectSend) => {
+      this.pending.set(id, {
+        method,
+        resolve: resolveSend,
+        reject: rejectSend,
+      })
+      this.socket.send(JSON.stringify({ id, method, params }))
+      setTimeout(() => {
+        if (!this.pending.has(id)) return
+        this.pending.delete(id)
+        rejectSend(new Error(`CDP timeout: ${method}`))
+      }, 20000)
+    })
+  }
+
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+      userGesture: true,
+    })
+    if (result.exceptionDetails) {
+      throw new Error(
+        result.exceptionDetails.exception?.description ||
+          result.exceptionDetails.text ||
+          'Browser evaluation failed',
+      )
+    }
+    return result.result.value
+  }
+
+  close() {
+    try {
+      this.socket.close()
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+async function waitForPage() {
+  const end = Date.now() + 20000
+  while (Date.now() < end) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${debugPort}/json/list`)
+      const pages = await response.json()
+      const page = pages.find(
+        (item) => item.type === 'page' && item.webSocketDebuggerUrl,
+      )
+      if (page) return page
+    } catch {
+      /* browser is still starting */
+    }
+    await delay(250)
+  }
+  return null
+}
+
+async function main() {
+  assert(browserPath, '未找到 Microsoft Edge 或 Chrome，无法运行浏览器 E2E')
+  rmSync(stateDir, { recursive: true, force: true })
+  rmSync(profileDir, { recursive: true, force: true })
+  mkdirSync(profileDir, { recursive: true })
+
+  const init = spawnSync(
+    process.execPath,
+    [
+      wranglerBin,
+      'd1',
+      'execute',
+      'yunxu-db',
+      '--local',
+      '--persist-to',
+      stateDir,
+      '--file=schema.sql',
+    ],
+    {
+      cwd: backend,
+      shell: false,
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 30000,
+    },
+  )
+  assert(init.status === 0, `初始化隔离数据库失败：${init.stderr || init.stdout}`)
+
+  server = spawn(
+    process.execPath,
+    [
+      wranglerBin,
+      'dev',
+      '--ip',
+      '127.0.0.1',
+      '--port',
+      String(port),
+      '--persist-to',
+      stateDir,
+      '--show-interactive-dev-session=false',
+    ],
+    {
+      cwd: backend,
+      shell: false,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, ADMIN_USERNAMES: username },
+    },
+  )
+  let serverOutput = ''
+  server.stdout.on('data', (data) => {
+    serverOutput += data.toString()
+  })
+  server.stderr.on('data', (data) => {
+    serverOutput += data.toString()
+  })
+
+  const serverReady = await waitFor(async () => {
+    try {
+      return (await fetch(`http://127.0.0.1:${port}/api/status`)).ok
+    } catch {
+      return false
+    }
+  }, 30000)
+  assert(serverReady, `Wrangler 未就绪：${serverOutput.slice(-1000)}`)
+
+  browser = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--no-proxy-server',
+      '--remote-allow-origins=*',
+      `--remote-debugging-port=${debugPort}`,
+      `--user-data-dir=${profileDir}`,
+      `http://127.0.0.1:${port}/`,
+    ],
+    {
+      stdio: ['ignore', 'ignore', 'pipe'],
+      windowsHide: true,
+    },
+  )
+  let browserOutput = ''
+  browser.stderr.on('data', (data) => {
+    browserOutput += data.toString()
+  })
+
+  const page = await waitForPage()
+  assert(page, `浏览器调试端口未就绪：${browserOutput.slice(-1000)}`)
+  client = new CdpClient(page.webSocketDebuggerUrl)
+  await client.connect()
+  await client.send('Page.enable')
+  await client.send('Runtime.enable')
+  await client.send('Page.navigate', {
+    url: `http://127.0.0.1:${port}/`,
+  })
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  })
+
+  const loaded = await waitFor(
+    async () =>
+      (await client.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#l-u')",
+      )) === true,
+  )
+  assert(loaded, '登录页面没有完成加载')
+
+  await client.evaluate("localStorage.clear(); sessionStorage.clear(); location.reload(); true")
+  const cleanLogin = await waitFor(
+    async () =>
+      (await client.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#l-u') && getComputedStyle(document.querySelector('#login')).display === 'flex'",
+      )) === true,
+  )
+  assert(cleanLogin, '无法清理浏览器测试会话')
+  const origin = await client.evaluate('location.href')
+  assert(
+    origin.startsWith(`http://127.0.0.1:${port}/`),
+    `浏览器导航到了错误地址：${origin}`,
+  )
+
+  const registration = await client.evaluate(`
+    (async () => {
+      lm = 'user';
+      reg = true;
+      loginUI();
+      document.querySelector('#l-u').value = ${JSON.stringify(username)};
+      document.querySelector('#l-p').value = ${JSON.stringify(password)};
+      await doLogin();
+      if (!TOKEN) return { ok: false, body: document.body.innerText.slice(0, 300) };
+      document.querySelector('#splash').style.display = 'none';
+      return { ok: true, role: ROLE, name: ME, token: TOKEN, width: innerWidth };
+    })()
+  `)
+  assert(registration.ok, `浏览器注册失败：${registration.body}`)
+  assert(registration.width === 390, '移动端视口没有生效')
+  console.log('✓ 移动端注册登录')
+
+  const toastCheck = await client.evaluate(`
+    (() => {
+      toast('E2E 顶部提示');
+      const rect = document.querySelector('#toast').getBoundingClientRect();
+      const visible = getComputedStyle(document.querySelector('#toast')).display !== 'none';
+      return { visible, top: rect.top, half: innerHeight / 2 };
+    })()
+  `)
+  assert(toastCheck.visible && toastCheck.top < toastCheck.half, 'toast 没有显示在顶部')
+  console.log('✓ 顶部 toast 与移动端布局')
+
+  const exportCheck = await client.evaluate(`
+    (() => {
+      const originalCreate = URL.createObjectURL;
+      const originalClick = HTMLAnchorElement.prototype.click;
+      let exportedSize = 0;
+      URL.createObjectURL = blob => {
+        exportedSize = blob.size;
+        return 'blob:e2e-export';
+      };
+      HTMLAnchorElement.prototype.click = () => {};
+      exportUserData('tasks');
+      URL.createObjectURL = originalCreate;
+      HTMLAnchorElement.prototype.click = originalClick;
+      return exportedSize > 10;
+    })()
+  `)
+  assert(exportCheck, '用户数据导出失败')
+  console.log('✓ 用户数据导出')
+
+  const confirmCheck = await client.evaluate(`
+    (() => {
+      confirmSheet('E2E 确认弹窗', '确认');
+      const text = document.querySelector('#sheet').innerText;
+      finishConfirm(false);
+      return text.includes('E2E 确认弹窗') && text.includes('取消');
+    })()
+  `)
+  assert(confirmCheck, '应用内确认弹窗未正常显示')
+  console.log('✓ 应用内确认弹窗')
+
+  const reading = await client.evaluate(`
+    (() => {
+      const id = 'e2e-book';
+      S.knowledge.books = [{ id, title: 'E2E 阅读', cat: '学习方法', tags: ['测试'], total: 100, progress: 0, note: '' }];
+      save();
+      knowledgeSheet('read');
+      setBook(id, '12', 'range');
+      const pageInput = document.querySelector('#book-page-' + id).value;
+      const count = document.querySelector('#book-count-' + id).textContent;
+      return { pageInput, count };
+    })()
+  `)
+  assert(
+    reading.pageInput === '12' && reading.count === '12/100 页',
+    '阅读进度没有实时同步',
+  )
+
+  const readingDetail = await client.evaluate(`
+    (() => {
+      bookDetail('e2e-book');
+      document.querySelector('#bd-tags').value = '测试，成长';
+      document.querySelector('#bd-note').value = 'E2E 阅读笔记';
+      saveBookDetail('e2e-book');
+      BOOK_FILTER = '测试';
+      knowledgeSheet('read');
+      const book = S.knowledge.books.find(item => item.id === 'e2e-book');
+      return {
+        note: book.note,
+        tags: book.tags,
+        filtered: document.querySelector('#sheet').innerText.includes('E2E 阅读')
+      };
+    })()
+  `)
+  assert(
+    readingDetail.note === 'E2E 阅读笔记' &&
+      readingDetail.tags.includes('成长') &&
+      readingDetail.filtered,
+    '阅读笔记、标签或分类筛选失败',
+  )
+  console.log('✓ 阅读笔记、标签、筛选与统计')
+
+  const readingDone = await client.evaluate(`
+    (async () => {
+      await kReadDone();
+      const response = await fetch('/api/points', {
+        headers: { Authorization: 'Bearer ' + TOKEN }
+      });
+      return await response.json();
+    })()
+  `)
+  assert(readingDone.points >= 101, '阅读打卡积分没有写入服务端')
+  console.log('✓ 阅读进度、震动入口与阅读积分')
+
+  const health = await client.evaluate(`
+    (() => {
+      healthSheet();
+      quickExercise('拉伸', 15);
+      document.querySelector('#diet-meal').value = '午餐';
+      document.querySelector('#diet-name').value = 'E2E 健康餐';
+      document.querySelector('#diet-kcal').value = '520';
+      addDiet();
+      return {
+        exercise: S.health.ex.some(item => item.t === '拉伸' && item.m === 15),
+        diet: S.health.diet.some(item => item.food === 'E2E 健康餐')
+      };
+    })()
+  `)
+  assert(health.exercise && health.diet, '健康运动模板或饮食记录失败')
+  console.log('✓ 健康模板、饮食记录与趋势数据')
+
+  const outfit = await client.evaluate(`
+    (() => {
+      ensureWardrobe();
+      outfitSheet();
+      document.querySelector('#o-t').value = '18';
+      document.querySelector('#o-w').value = '晴';
+      document.querySelector('#o-feel').value = '正常';
+      document.querySelector('#o-act').value = '通勤';
+      document.querySelector('#o-o').value = '上课';
+      genOutfit();
+      const classResult = document.querySelector('#o-out').innerText;
+      document.querySelector('#o-o').value = '运动';
+      genOutfit();
+      const sportResult = document.querySelector('#o-out').innerText;
+      return { classResult, sportResult };
+    })()
+  `)
+  assert(
+    outfit.classResult !== outfit.sportResult &&
+      outfit.sportResult.includes('运动'),
+    '穿搭没有根据场景变化',
+  )
+  console.log('✓ 穿搭场景、天气和活动规则')
+
+  const workspace = await client.evaluate(`
+    (async () => {
+      closeSheet();
+      S.tasks = [{ id: 'e2e-task', title: '设备 A 任务', date: TODAY, s: '09:00', e: '09:30', cat: 'study', pri: 'medium', done: false }];
+      save();
+      await syncWorkspace();
+      return { rev: WS_REV, token: TOKEN };
+    })()
+  `)
+
+  const secondLogin = await fetchJson(`http://127.0.0.1:${port}/api/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  })
+  assert(secondLogin.response.ok, '第二设备登录失败')
+  const secondToken = secondLogin.data.token
+  const secondWorkspace = await fetchJson(
+    `http://127.0.0.1:${port}/api/workspace`,
+    { headers: { Authorization: `Bearer ${secondToken}` } },
+  )
+  assert(
+    secondWorkspace.data.tasks.some((task) => task.id === 'e2e-task'),
+    '第二设备没有读取到同步任务',
+  )
+
+  const secondWrite = await fetchJson(
+    `http://127.0.0.1:${port}/api/workspace`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${secondToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        baseRev: workspace.rev,
+        tasks: [
+          ...secondWorkspace.data.tasks,
+          {
+            id: 'e2e-task-b',
+            title: '设备 B 任务',
+            date: new Date().toISOString().slice(0, 10),
+            s: '10:00',
+            e: '10:30',
+            cat: 'study',
+            pri: 'medium',
+            done: false,
+          },
+        ],
+        goals: secondWorkspace.data.goals,
+        review: secondWorkspace.data.review,
+        data: secondWorkspace.data.data,
+      }),
+    },
+  )
+  assert(secondWrite.response.ok, '第二设备写入失败')
+
+  const conflictStatus = await fetchJson(
+    `http://127.0.0.1:${port}/api/workspace`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${workspace.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        baseRev: workspace.rev,
+        tasks: [{ id: 'stale', title: '过期写入', date: '2026-01-01' }],
+        goals: [],
+        review: {},
+      }),
+    },
+  )
+  assert(conflictStatus.response.status === 409, '版本冲突没有返回 409')
+  console.log('✓ 跨设备同步与版本冲突')
+
+  const admin = await client.evaluate(`
+    (async () => {
+      await logout();
+      lm = 'admin';
+      reg = false;
+      loginUI();
+      document.querySelector('#l-u').value = ${JSON.stringify(username)};
+      document.querySelector('#l-p').value = ${JSON.stringify(password)};
+      await doLogin();
+      await new Promise(resolve => setTimeout(resolve, 600));
+      document.querySelector('#k-k').value = 'sk-e2e-browser-1234567890';
+      document.querySelector('#k-m').value = 'deepseek-chat';
+      await saveKey();
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return {
+        role: ROLE,
+        configured: AI_CFG.configured,
+        hasLog: document.querySelector('#main').innerText.includes('管理员操作日志'),
+        mainText: document.querySelector('#main').innerText.slice(0, 600),
+        leaked: document.body.innerText.includes('sk-e2e-browser'),
+        token: TOKEN
+      };
+    })()
+  `)
+  console.log('管理员页面检查:', {
+    role: admin.role,
+    configured: admin.configured,
+    hasLog: admin.hasLog,
+    leaked: admin.leaked,
+    mainText: admin.mainText,
+  })
+  if (!admin.hasLog) {
+    const rendered = await waitFor(
+      async () =>
+        (await client.evaluate(
+          "document.querySelector('#main').innerText.includes('管理员操作日志')",
+        )) === true,
+      3000,
+    )
+    admin.hasLog = rendered
+  }
+  assert(admin.role === 'admin' && admin.configured, '管理员 AI 配置失败')
+
+  const logs = await fetchJson(`http://127.0.0.1:${port}/api/admin/logs`, {
+    headers: { Authorization: `Bearer ${admin.token}` },
+  })
+  console.log('管理员日志接口:', {
+    status: logs.response.status,
+    count: logs.data.logs?.length || 0,
+  })
+  assert(
+    logs.data.logs.some((item) => item.action === 'ai_config_update'),
+    'AI 配置修改没有写入管理员日志',
+  )
+  assert(admin.hasLog && !admin.leaked, '管理员日志或密钥隐藏失败')
+  console.log('✓ 管理员 AI 配置、密钥隐藏与操作日志')
+
+  console.log('\n浏览器端到端测试全部通过。')
+}
+
+try {
+  await main()
+} catch (error) {
+  console.error('\n浏览器端到端测试失败：')
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  client?.close()
+  killProcessOnPort(port)
+  killProcessOnPort(debugPort)
+  killTree(browser)
+  killTree(server)
+  await delay(1800)
+  for (const target of [profileDir, stateDir]) {
+    const normalized = resolve(target).toLowerCase()
+    const allowedRoot = resolve(backend, '.wrangler').toLowerCase()
+    if (normalized.startsWith(`${allowedRoot}\\`)) {
+      try {
+        rmSync(target, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 })
+      } catch {
+        /* Windows may keep a browser profile file open briefly. */
+      }
+    }
+  }
+  process.exit(process.exitCode || 0)
+}
