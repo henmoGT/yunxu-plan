@@ -45,7 +45,7 @@
 
 | 层 | 技术 |
 | --- | --- |
-| 前端 | `index.html` 单文件 SPA（原生 JavaScript + CSS） |
+| 前端 | `backend/public/index.html` 单文件 SPA（原生 JavaScript + CSS） |
 | 后端 | Cloudflare Workers（JavaScript） |
 | 数据库 | Cloudflare D1（SQLite） |
 | AI | DeepSeek API（OpenAI 兼容接口） |
@@ -55,10 +55,9 @@
 
 ```
 yunxu-plan/
-├── index.html                 前端单页应用
 ├── 启动演示.bat               本地一键启动脚本
-├── .assetsignore              Worker 静态资源忽略规则
 └── backend/
+    ├── public/index.html      前端单页应用
     ├── src/index.js           Worker 路由入口
     ├── src/api/               register / login / points / admin / ai
     ├── src/utils/             auth / password / token / response
@@ -178,7 +177,7 @@ cd backend
 npx vitest run
 ```
 
-测试覆盖：状态接口、未登录访问 `/api/me`、未知接口返回 404、注册参数校验。当前 4 个测试全部通过。
+测试覆盖：状态接口、注册登录、鉴权、积分日上限、快照同步与版本冲突等。当前 3 个测试文件共 16 个用例。
 
 ## 演示与评审
 
