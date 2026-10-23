@@ -378,20 +378,31 @@ async function main() {
     (() => {
       S.habits = [{ id: 'e2e-habit', name: 'E2E 习惯', log: [] }];
       go('home');
+      const collapsedInitial = !document.querySelector('.quick-record').open;
+      setQuickTab('notes');
       document.querySelector('#quick-note').value = 'E2E 首页灵感';
       quickAddNote();
+      setQuickTab('habits');
       ck('e2e-habit');
+      setQuickTab('review');
       rv('done', 'E2E 今日复盘');
       return {
+        collapsedInitial,
         note: S.notes.some(item => item.text === 'E2E 首页灵感'),
         habit: S.habits[0].log.includes(TODAY),
         review: S.review[TODAY].done === 'E2E 今日复盘',
-        inline: document.querySelector('#main').innerText.includes('今日快速记录')
+        inline: document.querySelector('#main').innerText.includes('今日快速记录'),
+        open: document.querySelector('.quick-record').open
       };
     })()
   `)
   assert(
-    quickRecord.note && quickRecord.habit && quickRecord.review && quickRecord.inline,
+    quickRecord.collapsedInitial &&
+      quickRecord.note &&
+      quickRecord.habit &&
+      quickRecord.review &&
+      quickRecord.inline &&
+      quickRecord.open,
     '首页快捷记录失败',
   )
   console.log('✓ 首页习惯、灵感与复盘')

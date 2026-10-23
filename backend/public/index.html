@@ -62,6 +62,10 @@ nav .plus{background:var(--pri);color:var(--on-pri);width:58px;height:58px;borde
 #fab{position:fixed;right:max(14px,calc(50% - 226px));bottom:104px;width:50px;height:50px;border-radius:50%;border:0;background:var(--card);color:var(--pri-ink);font-size:24px;box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:8;cursor:pointer}
 #aip{position:fixed;right:max(14px,calc(50% - 226px));bottom:164px;width:min(360px,calc(100vw - 28px));height:min(68vh,520px);background:var(--card);border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.25);z-index:9;display:none;flex-direction:column;overflow:hidden}
 .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.heat i{aspect-ratio:1;border-radius:6px;display:block}
+.quick-panel{max-height:260px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:2px}
+.quick-record>summary{list-style:none;display:flex;align-items:center;gap:8px}
+.quick-record>summary::-webkit-details-marker{display:none}
+.quick-record>summary .quick-hint::after{content:'展开'}.quick-record[open]>summary .quick-hint::after{content:'收起'}
 .sw{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:1px solid var(--line)}
 summary{cursor:pointer;font-weight:600;padding:4px 0}
 :where(button,input,select,textarea,[onclick]):focus-visible{outline:3px solid color-mix(in srgb,var(--pri) 55%,transparent);outline-offset:2px}
@@ -115,7 +119,7 @@ function freeSlot(d,dur,from,skipId,extra){const L=dayTasks(d).filter(t=>t.id!==
 function firstConflict(){for(let i=0;i<7;i++){const d=addDays(TODAY,i),c=conflictsOf(dayTasks(d));if(c.length)return{d,c}}return null}
 function fixPlan(d){const c=conflictsOf(dayTasks(d));if(!c.length)return null;const p=c[0],mv=tm(p.a.s)<=tm(p.b.s)?p.b:p.a,fx=mv===p.b?p.a:p.b,dur=tm(mv.e)-tm(mv.s),ns=freeSlot(d,dur,tm(fx.e),mv.id);return{mv,fx,ns,dur}}
 /* ---- 通用 ---- */
-let view='home',ptab='today';
+let view='home',ptab='today',QUICK_TAB='habits',QUICK_OPEN=false;
 const VIEWS=['home','plan','stats','me'];
 let TOAST_H=null;
 const hideToast=()=>{clearTimeout(TOAST_H);const t=$('#toast');if(t)t.style.display='none'};
@@ -164,10 +168,20 @@ function vHome(){
  <h2>今日快速记录</h2>${quickRecordHub()}
  <div class="grid"><button class="tile" onclick="planSheet()"><span class="ic">🧭</span><b>AI 计划助手</b><span class="mut">制定或调整你的计划</span></button><button class="tile" onclick="knowledgeSheet()"><span class="ic">📚</span><b>知识积累</b><span class="mut">英文 · 视觉 · 阅读</span></button><button class="tile" onclick="go('stats')"><span class="ic">📊</span><b>成长复盘</b><span class="mut">完成率 · 时间分配</span></button><button class="tile" onclick="goHabits()"><span class="ic">🔥</span><b>习惯打卡</b><span class="mut">连续记录</span></button><button class="tile" onclick="notesSheet()"><span class="ic">💭</span><b>灵感速记</b><span class="mut">查看全部 · 新增</span></button><button class="tile" onclick="healthSheet()"><span class="ic">🥗</span><b>健康管理</b><span class="mut">${healthLine()}</span></button><button class="tile" onclick="outfitSheet()"><span class="ic">👗</span><b>穿搭助手</b><span class="mut">衣橱 ${S.wardrobe.length} 件</span></button></div>`}
 function quickRecordHub(){
-  const review=S.review[TODAY]||{},latestNotes=S.notes.slice(0,3);
-  return `<div class="card"><div class="row"><b class="sp">🔥 习惯打卡</b><button class="btn ghost sm" onclick="habitSheet()">新建</button></div>${S.habits.length?S.habits.map(h=>`<div class="task"><button class="chk ${h.log.includes(TODAY)?'on':''}" onclick="ck('${h.id}')">${h.log.includes(TODAY)?'✓':''}</button><div class="sp">${esc(h.name)}<div class="mut">连续 ${streak(h)} 天</div></div></div>`).join(''):'<div class="mut">还没有习惯，可直接新建一个。</div>'}</div><div class="card"><div class="row"><b class="sp">💭 灵感速记</b><button class="btn ghost sm" onclick="notesSheet()">查看全部</button></div><textarea id="quick-note" rows="2" maxlength="200" placeholder="随手记下一个想法…"></textarea><button class="btn sm" style="margin-top:8px" onclick="quickAddNote()">添加灵感</button>${latestNotes.length?latestNotes.map(n=>`<div class="task"><div class="sp" style="white-space:pre-wrap;word-break:break-word">${esc(n.text)}<div class="mut">${n.d}</div></div></div>`).join(''):''}</div><div class="card"><details ${review.done||review.block||review.plan?'open':''}><summary><b>📝 今日复盘</b> <span class="mut">完成、卡点、明日方案</span></summary><label>今日完成情况</label><textarea rows="3" oninput="rv('done',this.value)">${esc(review.done||'')}</textarea><label>遇到的问题卡点</label><textarea rows="3" oninput="rv('block',this.value)">${esc(review.block||'')}</textarea><label>明日优化调整方案</label><textarea rows="3" oninput="rv('plan',this.value)">${esc(review.plan||'')}</textarea></details></div>`
+  const review=S.review[TODAY]||{},latestNotes=S.notes.slice(0,3),doneHabits=S.habits.filter(h=>h.log.includes(TODAY)).length;
+  const tabs=[['habits','习惯'],['notes','灵感'],['review','复盘']];
+  let body='';
+  if(QUICK_TAB==='notes'){
+    body=`<div class="row"><b class="sp">灵感速记</b><button class="btn ghost sm" onclick="notesSheet()">查看全部</button></div><textarea id="quick-note" rows="2" maxlength="200" placeholder="随手记下一个想法…"></textarea><button class="btn sm" style="margin-top:8px" onclick="quickAddNote()">添加灵感</button>${latestNotes.length?latestNotes.map(n=>`<div class="task"><div class="sp" style="white-space:pre-wrap;word-break:break-word">${esc(n.text)}<div class="mut">${n.d}</div></div></div>`).join(''):'<div class="empty">还没有灵感</div>'}`
+  }else if(QUICK_TAB==='review'){
+    body=`<div class="row"><b class="sp">今日复盘</b><span class="mut">输入后自动保存</span></div><label>今日完成情况</label><textarea rows="3" oninput="rv('done',this.value)">${esc(review.done||'')}</textarea><label>遇到的问题卡点</label><textarea rows="3" oninput="rv('block',this.value)">${esc(review.block||'')}</textarea><label>明日优化调整方案</label><textarea rows="3" oninput="rv('plan',this.value)">${esc(review.plan||'')}</textarea>`
+  }else{
+    body=`<div class="row"><b class="sp">习惯打卡</b><button class="btn ghost sm" onclick="habitSheet()">新建</button></div>${S.habits.length?S.habits.map(h=>`<div class="task"><button class="chk ${h.log.includes(TODAY)?'on':''}" onclick="ck('${h.id}')">${h.log.includes(TODAY)?'✓':''}</button><div class="sp">${esc(h.name)}<div class="mut">连续 ${streak(h)} 天</div></div></div>`).join(''):'<div class="empty">还没有习惯，可直接新建一个</div>'}`
+  }
+  return `<details class="card quick-record" ${QUICK_OPEN?'open':''} ontoggle="QUICK_OPEN=this.open"><summary><b class="sp">今日快速记录</b><span class="tag">${doneHabits}/${S.habits.length} 习惯</span><span class="mut quick-hint"></span></summary><div class="seg">${tabs.map(t=>`<button class="${QUICK_TAB===t[0]?'on':''}" onclick="setQuickTab('${t[0]}')">${t[1]}</button>`).join('')}</div><div class="quick-panel">${body}</div></details>`
 }
-function quickAddNote(){const input=$('#quick-note'),value=input.value.trim();if(!value)return toast('先写点内容');S.notes.unshift({id:uid(),text:value.slice(0,200),d:TODAY});save();render();toast('灵感已记下')}
+function setQuickTab(tab){QUICK_TAB=['habits','notes','review'].includes(tab)?tab:'habits';QUICK_OPEN=true;render()}
+function quickAddNote(){const input=$('#quick-note'),value=input.value.trim();if(!value)return toast('先写点内容');S.notes.unshift({id:uid(),text:value.slice(0,200),d:TODAY});QUICK_TAB='notes';QUICK_OPEN=true;save();render();toast('灵感已记下')}
 function vPlan(){
  const seg=`<div class="seg">${[['today','今日清单'],['week','本周计划'],['goal','长期目标']].map(a=>`<button class="${ptab===a[0]?'on':''}" onclick="ptab='${a[0]}';render()">${a[1]}</button>`).join('')}</div>`;
  if(ptab==='today'){const L=dayTasks(TODAY),dn=L.filter(t=>t.done).length,cf=new Set(),C=conflictsOf(L);C.forEach(c=>{cf.add(c.a.id);cf.add(c.b.id)});const ld=loadOf(TODAY);
