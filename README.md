@@ -90,7 +90,7 @@ npx wrangler dev
 
 ### 代理与 VPN
 
-Cloudflare Tunnel、`trycloudflare.com` 和本机 `127.0.0.1` 不建议经过 Clash/VPN 的全局代理或 TUN。代理虚拟网卡可能导致隧道注册成功，但公网健康检查失败。
+Cloudflare Tunnel、`trycloudflare.com` 和本机 `127.0.0.1` 不建议经过 Clash/VPN 的全局代理或 TUN。如果地址无法访问，请关闭 TUN 后重新启动。
 
 | 操作 | 建议 |
 | --- | --- |
@@ -102,7 +102,9 @@ Cloudflare Tunnel、`trycloudflare.com` 和本机 `127.0.0.1` 不建议经过 Cl
 
 如果不想反复开关代理，可以在 Clash 中把 `trycloudflare.com`、`argotunnel.com` 和 `cloudflared.exe` 设为直连，把 GitHub 保持走代理。
 
-Cloudflare Quick Tunnel 本身没有可用性保证。如果终端显示隧道注册成功、但公网地址返回 Error 1033，这属于 Cloudflare 临时路由故障，不是应用数据或 D1 故障。现场演示应优先使用手机热点 + 局域网模式。
+Cloudflare Quick Tunnel 本身没有可用性保证。启动器在隧道注册后显示地址；如果 `cloudflared` 意外退出，会在 3 秒后自动重连，并显示新的临时地址。如果公网地址返回 Error 1033，请先确认窗口仍在运行，并刷新或使用新生成的地址。
+
+将 `cloudflared.exe` 放在项目根目录，或加入系统 `PATH`，即可使用“任意网络”模式。该二进制体积较大，不提交到 Git。
 
 本地 `backend/.dev.vars` 示例：
 

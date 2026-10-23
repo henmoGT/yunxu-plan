@@ -17,7 +17,8 @@ let tunnel = null
 let stopping = false
 let exited = false
 let publicUrl = ''
-let publicCheckStarted = false
+let tunnelReconnectTimer = null
+let proxyWarningShown = false
 
 function isPortOpen() {
   return new Promise((resolvePort) => {
@@ -93,9 +94,18 @@ function killTree(proc) {
 function stop(code = 0) {
   if (stopping) return
   stopping = true
+  clearTimeout(tunnelReconnectTimer)
   killTree(tunnel)
   killTree(wrangler)
   process.exit(code)
+}
+
+function scheduleTunnelReconnect() {
+  if (stopping || tunnelReconnectTimer) return
+  tunnelReconnectTimer = setTimeout(() => {
+    tunnelReconnectTimer = null
+    startTunnel()
+  }, 3000)
 }
 
 function openBrowser(url) {
@@ -378,6 +388,14 @@ async function stopOldYunxuServices() {
   return runPowerShellScript(stopServicesScript(), true)
 }
 
+async function waitForPortRelease() {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (await canUsePort()) return true
+    await new Promise((resolveWait) => setTimeout(resolveWait, 400))
+  }
+  return false
+}
+
 async function ensurePortAvailable() {
   if (!(await isPortOpen())) return canBindPort()
 
@@ -388,10 +406,11 @@ async function ensurePortAvailable() {
     return false
   }
 
-  for (let attempt = 0; attempt < 10; attempt++) {
-    if (await canUsePort()) return true
-    await new Promise((resolveWait) => setTimeout(resolveWait, 400))
-  }
+  if (await waitForPortRelease()) return true
+
+  console.log('旧实例仍在自动重启，将请求一次管理员权限彻底关闭进程树...')
+  await runPowerShellScript(stopServicesScript(), true)
+  if (await waitForPortRelease()) return true
 
   console.error('旧实例已经关闭，但端口仍未释放，请稍后重试。')
   return false
@@ -472,56 +491,17 @@ function hasTunnelProxy() {
   )
 }
 
-async function waitForPublicReady(url) {
-  console.log('公网地址已分配，正在等待 Cloudflare 隧道完成注册...')
-
-  for (let attempt = 0; attempt < 12; attempt++) {
-    if (stopping || exited) return false
-
-    try {
-      const response = await fetch(`${url}/api/status`, {
-        signal: AbortSignal.timeout(2000),
-      })
-      const status = response.ok ? await response.json() : null
-      if (status?.name === '云序计划') {
-        console.log('\n========================================')
-        console.log('公网地址:', url)
-        console.log('手机、电脑和其他设备可以使用任意网络访问。')
-        console.log('电脑和此窗口必须保持运行，关闭后地址立即失效。')
-        console.log('========================================\n')
-        openBrowser(url)
-        return true
-      }
-    } catch {
-      /* Cloudflare DNS or tunnel connection may still be initializing */
-    }
-
-    await new Promise((resolveWait) => setTimeout(resolveWait, 1000))
-  }
-
-  console.warn('\nCloudflare 已注册隧道，但公网健康检查未通过。')
-  console.warn('临时地址:', url)
-  console.warn('可以先让手机尝试该地址；如果出现 Error 1033，说明 Cloudflare 临时路由当前不可用。')
-  console.warn('比赛或现场展示建议改用模式 1，并通过手机热点连接电脑。')
-  return false
-}
-
 function startTunnel() {
-  if (hasTunnelProxy()) {
+  if (!proxyWarningShown && hasTunnelProxy()) {
+    proxyWarningShown = true
     console.warn('检测到代理 TUN/VPN 虚拟网卡。')
-    console.warn('Cloudflare 临时隧道可能受影响，失败时请关闭 TUN 后重试。')
+    console.warn('如果 Cloudflare 地址无法访问，请关闭 TUN 后重新启动。')
   }
   console.log('正在创建 Cloudflare 临时公网地址...')
+  publicUrl = ''
   tunnel = spawn(
     findCloudflared(),
-    [
-      'tunnel',
-      '--url',
-      `http://127.0.0.1:${port}`,
-      '--no-autoupdate',
-      '--protocol',
-      'http2',
-    ],
+    ['tunnel', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate'],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
@@ -529,21 +509,49 @@ function startTunnel() {
   )
 
   let buffer = ''
+  let announced = false
+  let announcementTimer = null
+  let fallbackTimer = null
+
+  const announce = () => {
+    if (announced || !publicUrl || stopping) return
+    announced = true
+    clearTimeout(fallbackTimer)
+    console.log('\n========================================')
+    console.log('公网地址:', publicUrl)
+    console.log('手机、电脑和其他设备可以使用任意网络访问。')
+    console.log('电脑和此窗口必须保持运行，关闭后地址立即失效。')
+    console.log('========================================\n')
+    openBrowser(publicUrl)
+  }
+
+  const scheduleAnnouncement = () => {
+    if (announced || announcementTimer) return
+    announcementTimer = setTimeout(announce, 1500)
+  }
+
   const handleOutput = (data) => {
     const text = data.toString()
     buffer += text
-    const visibleText = text.replace(
-      /https:\/\/[a-z0-9-]+\.trycloudflare\.com/gi,
-      '[等待验证的临时地址]',
-    )
+    const visibleText = announced
+      ? text
+      : text.replace(
+          /https:\/\/[a-z0-9-]+\.trycloudflare\.com/gi,
+          '[正在注册的临时地址]',
+        )
     process.stdout.write(visibleText)
     if (!publicUrl) {
       const match = buffer.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i)
-      if (match) publicUrl = match[0]
+      if (match) {
+        publicUrl = match[0]
+        fallbackTimer = setTimeout(announce, 12000)
+      }
     }
-    if (publicUrl && !publicCheckStarted) {
-      publicCheckStarted = true
-      waitForPublicReady(publicUrl)
+    if (
+      publicUrl &&
+      /Registered tunnel connection/i.test(buffer)
+    ) {
+      scheduleAnnouncement()
     }
   }
 
@@ -555,14 +563,21 @@ function startTunnel() {
       error.message,
       '\n可以设置 CLOUDFLARED_BIN 指向 cloudflared.exe。',
     )
-    stop(1)
+    if (!stopping) {
+      scheduleTunnelReconnect()
+    }
   })
   tunnel.on('exit', (code) => {
-    if (!stopping) {
-      console.error('cloudflared 已退出，退出代码:', code)
-      console.error('此前的临时公网地址已经失效，重新启动会生成新地址。')
-      stop(code || 1)
+    clearTimeout(announcementTimer)
+    clearTimeout(fallbackTimer)
+    tunnel = null
+    if (stopping) return
+
+    if (announced) {
+      console.error('Cloudflare 隧道已断开，之前的临时公网地址已经失效。')
     }
+    console.error(`cloudflared 已退出，退出代码: ${code}；3 秒后自动重连。`)
+    scheduleTunnelReconnect()
   })
 }
 
