@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
 import { networkInterfaces } from 'node:os'
@@ -67,9 +67,15 @@ function killTree(proc) {
   if (!proc) return
   if (process.platform === 'win32') {
     try {
-      spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], {
+      proc.kill()
+    } catch {
+      /* ignore */
+    }
+    try {
+      spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,
+        timeout: 5000,
       })
     } catch {
       /* ignore */
@@ -89,7 +95,7 @@ function stop(code = 0) {
   stopping = true
   killTree(tunnel)
   killTree(wrangler)
-  setTimeout(() => process.exit(code), 500)
+  process.exit(code)
 }
 
 function openBrowser(url) {
@@ -460,6 +466,16 @@ function findCloudflared() {
   return candidates.find((candidate) => existsSync(candidate)) || 'cloudflared'
 }
 
+function hasProxyProcess() {
+  if (process.platform !== 'win32') return false
+  const result = spawnSync('tasklist', ['/FO', 'CSV', '/NH'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 5000,
+  })
+  return /clash|mihomo|v2ray|xray|sing-box/i.test(result.stdout || '')
+}
+
 async function waitForPublicReady(url) {
   console.log('公网地址已分配，正在等待 Cloudflare 隧道完成注册...')
 
@@ -494,6 +510,10 @@ async function waitForPublicReady(url) {
 }
 
 function startTunnel() {
+  if (hasProxyProcess()) {
+    console.warn('检测到代理或 VPN 正在运行。')
+    console.warn('如果公网健康检查失败，请暂时关闭系统代理和 TUN，再重新启动。')
+  }
   console.log('正在创建 Cloudflare 临时公网地址...')
   tunnel = spawn(
     findCloudflared(),

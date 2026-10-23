@@ -88,6 +88,20 @@ npx wrangler dev
 
 直接访问电脑局域网 IP 时，手机和电脑必须处于同一网络；这是私有地址的工作方式。校园网可能启用设备隔离，此时建议改用手机热点或“任意网络”模式。
 
+### 代理与 VPN
+
+Cloudflare Tunnel、`trycloudflare.com` 和本机 `127.0.0.1` 不建议经过 Clash/VPN 的全局代理或 TUN。代理虚拟网卡可能导致隧道注册成功，但公网健康检查失败。
+
+| 操作 | 建议 |
+| --- | --- |
+| 本地开发、局域网模式 | 关闭系统代理和 TUN |
+| 任意网络模式 | 关闭系统代理和 TUN，让 `cloudflared` 直连 |
+| `git add`、`git commit` | 本地操作，开不开代理都可以 |
+| `git push`、`git pull`、`git fetch` | 无法直连 GitHub 时再打开代理 |
+| `npx wrangler deploy` | 直连失败时再打开代理 |
+
+如果不想反复开关代理，可以在 Clash 中把 `trycloudflare.com`、`argotunnel.com` 和 `cloudflared.exe` 设为直连，把 GitHub 保持走代理。
+
 本地 `backend/.dev.vars` 示例：
 
 ```
