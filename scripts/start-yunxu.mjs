@@ -1,0 +1,555 @@
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { createConnection, createServer } from 'node:net'
+import { networkInterfaces } from 'node:os'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const scriptDir = dirname(fileURLToPath(import.meta.url))
+const root = resolve(scriptDir, '..')
+const backend = resolve(root, 'backend')
+const port = 8787
+const mode = process.argv[2] === '--public' ? 'public' : 'lan'
+const host = mode === 'lan' ? '0.0.0.0' : '127.0.0.1'
+
+let wrangler = null
+let tunnel = null
+let stopping = false
+let exited = false
+let publicUrl = ''
+
+function isPortOpen() {
+  return new Promise((resolvePort) => {
+    const socket = createConnection({ host: '127.0.0.1', port })
+    socket.setTimeout(800)
+    socket.once('connect', () => {
+      socket.destroy()
+      resolvePort(true)
+    })
+    socket.once('timeout', () => {
+      socket.destroy()
+      resolvePort(false)
+    })
+    socket.once('error', () => resolvePort(false))
+  })
+}
+
+function canBindPort() {
+  return new Promise((resolvePort) => {
+    const probe = createServer()
+    probe.once('error', () => resolvePort(false))
+    probe.listen({ host, port }, () => {
+      probe.close(() => resolvePort(true))
+    })
+  })
+}
+
+async function canUsePort() {
+  if (await isPortOpen()) return false
+  return canBindPort()
+}
+
+async function getServiceStatus(servicePort) {
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${servicePort}/api/status`,
+      { signal: AbortSignal.timeout(1200) },
+    )
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+function killTree(proc) {
+  if (!proc) return
+  if (process.platform === 'win32') {
+    try {
+      spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+    } catch {
+      /* ignore */
+    }
+    return
+  }
+
+  try {
+    proc.kill()
+  } catch {
+    /* ignore */
+  }
+}
+
+function stop(code = 0) {
+  if (stopping) return
+  stopping = true
+  killTree(tunnel)
+  killTree(wrangler)
+  setTimeout(() => process.exit(code), 500)
+}
+
+function openBrowser(url) {
+  try {
+    spawn('cmd.exe', ['/c', 'start', '', url], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    }).unref()
+  } catch {
+    /* ignore */
+  }
+}
+
+function getLanAddresses() {
+  const addresses = []
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries || []) {
+      if (entry.family === 'IPv4' && !entry.internal) {
+        addresses.push(entry.address)
+      }
+    }
+  }
+
+  return [...new Set(addresses)].sort((left, right) => {
+    const rank = (address) =>
+      address.startsWith('192.168.')
+        ? 0
+        : address.startsWith('10.')
+          ? 1
+          : address.startsWith('172.')
+            ? 2
+            : 3
+    return rank(left) - rank(right)
+  })
+}
+
+function firewallRuleExists(ruleName) {
+  return new Promise((resolveRule) => {
+    const probe = spawn(
+      'netsh',
+      ['advfirewall', 'firewall', 'show', 'rule', `name=${ruleName}`],
+      {
+        stdio: 'ignore',
+        windowsHide: true,
+      },
+    )
+    probe.on('error', () => resolveRule(false))
+    probe.on('exit', (code) => resolveRule(code === 0))
+  })
+}
+
+async function needsFirewallSetup() {
+  if (process.platform !== 'win32') return false
+
+  const sandboxBlock = await firewallRuleExists(
+    'codex_sandbox_offline_block_inbound',
+  )
+  const nodeBlock = await firewallRuleExists('Node.js JavaScript Runtime')
+  const allowRule = await firewallRuleExists('Yunxu Plan LAN 8787')
+  return sandboxBlock || nodeBlock || !allowRule
+}
+
+async function configureFirewall() {
+  const configureScript = `
+$ErrorActionPreference = 'Stop'
+$ports = @(8787, 8788)
+for ($attempt = 0; $attempt -lt 3; $attempt++) {
+  $listeners = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+    Where-Object { $_.LocalPort -in $ports }
+  $processIds = $listeners | Select-Object -ExpandProperty OwningProcess -Unique
+  if (-not $processIds) { break }
+  foreach ($processId in $processIds) {
+    Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+  }
+  Start-Sleep -Milliseconds 500
+}
+& netsh advfirewall firewall delete rule name="codex_sandbox_offline_block_inbound" | Out-Null
+& netsh advfirewall firewall delete rule name="Node.js JavaScript Runtime" | Out-Null
+& netsh advfirewall firewall delete rule name="Yunxu Plan LAN 8787" | Out-Null
+& netsh advfirewall firewall add rule name="Yunxu Plan LAN 8787" dir=in action=allow protocol=TCP localport=8787 remoteip=LocalSubnet profile=private,public | Out-Null
+exit $LASTEXITCODE
+`
+
+  const encoded = Buffer.from(configureScript, 'utf16le').toString('base64')
+  const launcher = [
+    '$process = Start-Process',
+    '-FilePath powershell.exe',
+    '-Verb RunAs',
+    '-Wait',
+    '-PassThru',
+    "-ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','" +
+      encoded +
+      "')",
+    '; exit $process.ExitCode',
+  ].join(' ')
+
+  console.log('\n首次局域网访问需要配置 Windows 防火墙。')
+  console.log('即将弹出 UAC，请选择“是”。配置只会开放 TCP 8787 的本地子网访问。')
+
+  return new Promise((resolveConfigure) => {
+    const process = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', launcher],
+      {
+        stdio: 'inherit',
+        windowsHide: false,
+      },
+    )
+    process.on('error', () => resolveConfigure(false))
+    process.on('exit', (code) => resolveConfigure(code === 0))
+  })
+}
+
+function stopServicesScript() {
+  return `
+$ports = @(8787, 8788)
+for ($attempt = 0; $attempt -lt 5; $attempt++) {
+  $listeners = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+    Where-Object { $_.LocalPort -in $ports }
+  $processIds = $listeners | Select-Object -ExpandProperty OwningProcess -Unique
+  if (-not $processIds) { exit 0 }
+  foreach ($processId in $processIds) {
+    $targetProcessId = $processId
+    $currentProcessId = $processId
+    for ($depth = 0; $depth -lt 6; $depth++) {
+      $process = Get-CimInstance Win32_Process -Filter "ProcessId = $currentProcessId" -ErrorAction SilentlyContinue
+      if (-not $process) { break }
+      if ([string]$process.CommandLine -match '(?i)wrangler|start-yunxu') {
+        $targetProcessId = [int]$process.ProcessId
+        break
+      }
+      if ($process.ParentProcessId -and $process.ParentProcessId -ne 4) {
+        $currentProcessId = [int]$process.ParentProcessId
+      } else {
+        break
+      }
+    }
+    & taskkill /PID $targetProcessId /T /F | Out-Null
+  }
+  Start-Sleep -Milliseconds 400
+}
+exit 1
+`
+}
+
+function runPowerShellScript(script, elevated) {
+  const encoded = Buffer.from(script, 'utf16le').toString('base64')
+  const launcher = elevated
+    ? [
+        '$process = Start-Process',
+        '-FilePath powershell.exe',
+        '-Verb RunAs',
+        '-Wait',
+        '-PassThru',
+        "-ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','" +
+          encoded +
+          "')",
+        '; exit $process.ExitCode',
+      ].join(' ')
+    : null
+  const args = launcher
+    ? [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        launcher,
+      ]
+    : [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-EncodedCommand',
+        encoded,
+      ]
+
+  return new Promise((resolveScript) => {
+    const child = spawn('powershell.exe', args, {
+      stdio: elevated ? 'inherit' : 'ignore',
+      windowsHide: !elevated,
+    })
+    child.on('error', () => resolveScript(false))
+    child.on('exit', (code) => resolveScript(code === 0))
+  })
+}
+
+function runPowerShellCapture(script) {
+  const encoded = Buffer.from(script, 'utf16le').toString('base64')
+
+  return new Promise((resolveScript) => {
+    const child = spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-EncodedCommand',
+        encoded,
+      ],
+      {
+        stdio: ['ignore', 'pipe', 'ignore'],
+        windowsHide: true,
+      },
+    )
+    let output = ''
+    child.stdout.on('data', (data) => {
+      output += data.toString()
+    })
+    child.on('error', () => resolveScript(''))
+    child.on('exit', (code) => resolveScript(code === 0 ? output : ''))
+  })
+}
+
+async function getPortOwners() {
+  const script = `
+$ports = @(8787, 8788)
+$items = @()
+foreach ($connection in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in $ports })) {
+  $process = Get-Process -Id $connection.OwningProcess -ErrorAction SilentlyContinue
+  if (-not $process) { continue }
+  $processPath = ''
+  try { $processPath = $process.Path } catch {}
+  $items += [pscustomobject]@{
+    Port = [int]$connection.LocalPort
+    ProcessId = [int]$connection.OwningProcess
+    Path = [string]$processPath
+  }
+}
+ConvertTo-Json -InputObject @($items) -Compress -Depth 3
+`
+
+  const output = await runPowerShellCapture(script)
+  try {
+    const parsed = JSON.parse(output || '[]')
+    return Array.isArray(parsed) ? parsed : [parsed]
+  } catch {
+    return []
+  }
+}
+
+function belongsToProject(processPath) {
+  if (!processPath) return false
+  const backendPrefix = `${resolve(backend).toLowerCase()}\\`
+  return resolve(processPath).toLowerCase().startsWith(backendPrefix)
+}
+
+async function stopOldYunxuServices() {
+  const statuses = await Promise.all(
+    [8787, 8788].map(async (servicePort) => ({
+      port: servicePort,
+      status: await getServiceStatus(servicePort),
+    })),
+  )
+  const yunxuInstances = statuses.filter(
+    ({ status }) => status?.name === '云序计划',
+  )
+  const owners = await getPortOwners()
+  const projectInstances = owners.filter((owner) =>
+    belongsToProject(owner.Path),
+  )
+
+  if (yunxuInstances.length === 0 && projectInstances.length === 0) return false
+
+  const activePorts = [
+    ...new Set([
+      ...yunxuInstances.map(({ port: servicePort }) => servicePort),
+      ...projectInstances.map(({ Port }) => Port),
+    ]),
+  ]
+  console.log(
+    `发现旧版云序计划仍在 ${activePorts
+      .map((servicePort) => `${servicePort} 端口`)
+      .join('、')}运行，正在自动关闭...`,
+  )
+
+  if (await runPowerShellScript(stopServicesScript(), false)) return true
+
+  console.log('普通权限无法关闭旧实例，将请求一次管理员权限...')
+  return runPowerShellScript(stopServicesScript(), true)
+}
+
+async function ensurePortAvailable() {
+  if (!(await isPortOpen())) return canBindPort()
+
+  const stopped = await stopOldYunxuServices()
+  if (!stopped) {
+    console.error('端口 8787 已被其他程序占用，无法自动关闭。')
+    console.error('请结束占用该端口的程序后重新启动。')
+    return false
+  }
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (await canUsePort()) return true
+    await new Promise((resolveWait) => setTimeout(resolveWait, 400))
+  }
+
+  console.error('旧实例已经关闭，但端口仍未释放，请稍后重试。')
+  return false
+}
+
+async function waitReady() {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (exited) return false
+
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/api/status`)
+      if (response.ok) return true
+    } catch {
+      /* server is still starting */
+    }
+
+    await new Promise((resolveWait) => setTimeout(resolveWait, 500))
+  }
+
+  return false
+}
+
+function startWrangler() {
+  wrangler = spawn(
+    'npx',
+    [
+      'wrangler',
+      'dev',
+      '--ip',
+      host,
+      '--port',
+      String(port),
+      '--show-interactive-dev-session=false',
+    ],
+    {
+      cwd: backend,
+      shell: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    },
+  )
+
+  wrangler.stdout.on('data', (data) => process.stdout.write(data))
+  wrangler.stderr.on('data', (data) => process.stderr.write(data))
+  wrangler.on('error', (error) => {
+    console.error('启动 Wrangler 失败:', error.message)
+    stop(1)
+  })
+  wrangler.on('exit', (code) => {
+    exited = true
+    if (!stopping) {
+      console.error('Wrangler 已退出，退出代码:', code)
+      stop(code || 1)
+    }
+  })
+}
+
+function findCloudflared() {
+  const candidates = [
+    process.env.CLOUDFLARED_BIN,
+    resolve(root, 'cloudflared.exe'),
+    process.env.USERPROFILE
+      ? resolve(
+          process.env.USERPROFILE,
+          'Desktop',
+          '云朵计划',
+          'cloudflared.exe',
+        )
+      : null,
+  ].filter(Boolean)
+
+  return candidates.find((candidate) => existsSync(candidate)) || 'cloudflared'
+}
+
+function startTunnel() {
+  console.log('正在创建 Cloudflare 临时公网地址...')
+  tunnel = spawn(
+    findCloudflared(),
+    ['tunnel', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate'],
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    },
+  )
+
+  let buffer = ''
+  const handleOutput = (data) => {
+    const text = data.toString()
+    process.stdout.write(text)
+    buffer += text
+    if (publicUrl) return
+
+    const match = buffer.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i)
+    if (!match) return
+
+    publicUrl = match[0]
+    console.log('\n========================================')
+    console.log('公网地址:', publicUrl)
+    console.log('手机、电脑和评委可以使用任意网络访问。')
+    console.log('电脑和此窗口必须保持运行，关闭后地址立即失效。')
+    console.log('========================================\n')
+    openBrowser(publicUrl)
+  }
+
+  tunnel.stdout.on('data', handleOutput)
+  tunnel.stderr.on('data', handleOutput)
+  tunnel.on('error', (error) => {
+    console.error(
+      '无法启动 cloudflared:',
+      error.message,
+      '\n可以设置 CLOUDFLARED_BIN 指向 cloudflared.exe。',
+    )
+    stop(1)
+  })
+  tunnel.on('exit', (code) => {
+    if (!stopping) {
+      console.error('cloudflared 已退出，退出代码:', code)
+      stop(code || 1)
+    }
+  })
+}
+
+async function main() {
+  if (mode === 'lan' && (await needsFirewallSetup())) {
+    const configured = await configureFirewall()
+    if (!configured) {
+      console.warn('防火墙配置未完成，电脑浏览器仍可使用，但手机局域网访问可能失败。')
+    }
+  }
+
+  if (!(await ensurePortAvailable())) {
+    process.exitCode = 1
+    return
+  }
+
+  console.log('正在启动云序计划...')
+  startWrangler()
+
+  if (!(await waitReady())) {
+    if (!exited) console.error('本地服务未能在预期时间内启动。')
+    stop(1)
+    return
+  }
+
+  if (mode === 'public') {
+    startTunnel()
+    return
+  }
+
+  const computerUrl = `http://127.0.0.1:${port}`
+  const lanUrls = getLanAddresses().map((address) => `http://${address}:${port}`)
+
+  console.log('\n========================================')
+  console.log('电脑访问:', computerUrl)
+  for (const url of lanUrls) console.log('手机访问:', url)
+  console.log('手机需与电脑连接同一个 Wi-Fi 或手机热点。')
+  console.log('保持此窗口运行；按 Ctrl+C 停止服务。')
+  console.log('========================================\n')
+  openBrowser(computerUrl)
+}
+
+process.on('SIGINT', () => stop(0))
+process.on('SIGTERM', () => stop(0))
+
+main().catch((error) => {
+  console.error(error)
+  stop(1)
+})
