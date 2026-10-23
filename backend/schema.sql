@@ -37,3 +37,11 @@ CREATE TABLE IF NOT EXISTS workspaces (
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (user_id) REFERENCES users(id)
 );
+
+CREATE TABLE IF NOT EXISTS ai_config (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  api_key TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT 'deepseek-chat',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_by TEXT
+);

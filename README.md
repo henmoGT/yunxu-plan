@@ -119,6 +119,7 @@ DEEPSEEK_API_KEY=sk-你的key
 cd backend
 npx wrangler login
 npx wrangler d1 execute yunxu-db --remote --file=schema.sql
+npx wrangler d1 execute yunxu-db --remote --file=migrations/0003_ai_config.sql
 npx wrangler secret put ADMIN_USERNAMES
 npx wrangler deploy
 ```
@@ -131,12 +132,13 @@ npx wrangler deploy
 
 ## AI Key 配置
 
-两种方式任选其一：
+推荐在管理后台填写。管理员提交后，Key 保存在运行后端的电脑 D1 表 `ai_config` 中，由中转后端统一调用 DeepSeek：
 
-1. 管理后台「AI 服务配置」填写 DeepSeek Key，保存在本机浏览器，发请求时传给后端。
-2. 服务端配置 `DEEPSEEK_API_KEY`（本地 `.dev.vars` 或 `wrangler secret`）。
+1. 管理员打开「AI 服务配置」，填写 DeepSeek Key 并保存到服务器。
+2. 所有用户通过中转地址使用 AI 时，都由后端读取同一个 Key。
+3. 普通用户不会收到 Key，浏览器也不会把 Key 写入 `localStorage`。
 
-密钥不会写入仓库。
+也可由运维人员配置 `DEEPSEEK_API_KEY` 环境变量作为后备。密钥不会写入仓库；但保存在本地 D1 的密钥属于本机敏感数据，应保护好 `.wrangler` 目录和数据库备份。
 
 ## 主要接口
 
@@ -155,6 +157,7 @@ npx wrangler deploy
 | POST | `/api/ai/chat` | AI 问答 |
 | GET | `/api/admin/users` | 用户列表（管理员） |
 | POST | `/api/admin/grant` | 发放积分（管理员） |
+| GET/PUT | `/api/admin/ai-config` | 查看配置状态、保存或清除中转 AI Key（管理员） |
 | POST/DELETE | `/api/admin/users/:username` | 禁用/删除用户（管理员） |
 
 ## 数据表
@@ -163,6 +166,7 @@ npx wrangler deploy
 - `sessions`：登录 Token 会话
 - `point_logs`：积分变动流水
 - `workspaces`：按用户保存的全量数据快照（任务、目标、复盘、健康、习惯、灵感、穿搭、知识；`rev` 版本号）
+- `ai_config`：中转服务使用的 DeepSeek Key、模型和最近更新者
 
 ## 已知限制
 
@@ -186,7 +190,7 @@ npx wrangler deploy
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
 | `ADMIN_USERNAMES` | 是 | 管理员用户名，多个用逗号分隔 |
-| `DEEPSEEK_API_KEY` | 否 | DeepSeek Key，也可在管理后台「AI 服务配置」填写 |
+| `DEEPSEEK_API_KEY` | 否 | DeepSeek Key 环境变量后备；通常改为在管理后台填写并保存到 D1 |
 | `DEEPSEEK_MODEL` | 否 | 默认 `deepseek-chat` |
 
 模板见 `backend/.dev.vars.example`，复制为 `backend/.dev.vars` 后填写。`.dev.vars` 已被 `.gitignore` 忽略，不会提交到仓库。
@@ -205,7 +209,7 @@ cd backend
 npx vitest run
 ```
 
-测试覆盖：状态接口、注册登录、鉴权、积分日上限、快照同步与版本冲突等。当前 3 个测试文件共 16 个用例。
+测试覆盖：状态接口、注册登录、鉴权、积分日上限、快照同步、版本冲突、AI 中转配置权限与密钥不回传等。当前 4 个测试文件共 21 个用例。
 
 ## 演示与评审
 

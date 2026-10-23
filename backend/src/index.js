@@ -5,6 +5,7 @@ import { deleteUser, grantPoints, listUsers, setUserDisabled } from "./api/admin
 import { getWorkspace, putWorkspace } from "./api/workspace.js";
 import { changePoints, getPoints } from "./api/points.js";
 import { analyzeData, adjustPlan, chatAssistant } from "./api/ai.js";
+import { getAdminAiConfig, updateAiConfig } from "./api/ai-config.js";
 
 function corsHeaders() {
   return {
@@ -20,7 +21,7 @@ function json(data, init = {}) {
 
 function aiFailure(error) {
   const message = error instanceof Error ? error.message : "AI 请求失败";
-  const status = message.includes("DEEPSEEK_API_KEY") ? 503 : 502;
+  const status = message.includes("AI 服务未配置") ? 503 : 502;
   console.error("AI 请求失败:", error);
   return json({ success: false, message }, { status });
 }
@@ -120,8 +121,7 @@ export default {
       }
       try {
         const body = await request.json();
-        const key = request.headers.get("x-deepseek-key") || undefined;
-        const result = await analyzeData(env, body?.payload, key);
+        const result = await analyzeData(env, body?.payload);
         return json({ success: true, ...result });
       } catch (error) {
         return aiFailure(error);
@@ -171,8 +171,7 @@ export default {
       }
       try {
         const body = await request.json();
-        const key = request.headers.get("x-deepseek-key") || undefined;
-        const result = await adjustPlan(env, body?.input, key);
+        const result = await adjustPlan(env, body?.input);
         return json({ success: true, ...result });
       } catch (error) {
         return aiFailure(error);
@@ -186,8 +185,7 @@ export default {
       }
       try {
         const body = await request.json();
-        const key = request.headers.get("x-deepseek-key") || undefined;
-        const result = await chatAssistant(env, body?.message, body?.context || {}, key);
+        const result = await chatAssistant(env, body?.message, body?.context || {});
         return json({ success: true, ...result });
       } catch (error) {
         return aiFailure(error);
@@ -218,6 +216,27 @@ export default {
         return json(result, { status: result.status || 200 });
       } catch (error) {
         console.error("发放积分失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    if (
+      url.pathname === "/api/admin/ai-config" &&
+      ["GET", "PUT"].includes(request.method)
+    ) {
+      try {
+        const admin = await getAuthUser(request, env);
+        if (!admin || admin.role !== "admin") {
+          return json({ success: false, message: "需要管理员身份" }, { status: 403 });
+        }
+        if (request.method === "GET") {
+          return json(await getAdminAiConfig(env));
+        }
+        const body = await request.json();
+        const result = await updateAiConfig(env, admin, body);
+        return json(result, { status: result.status || 200 });
+      } catch (error) {
+        console.error("更新 AI 配置失败", error);
         return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
       }
     }

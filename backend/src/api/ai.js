@@ -1,3 +1,5 @@
+import { getRuntimeAiConfig } from "./ai-config.js";
+
 const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
 const DEEPSEEK_MODEL = "deepseek-chat";
 
@@ -22,10 +24,11 @@ function parseJson(text) {
   return JSON.parse(raw.slice(start, end + 1));
 }
 
-async function deepseek(env, system, user, key) {
-  const apiKey = key || env.DEEPSEEK_API_KEY;
+async function deepseek(env, system, user) {
+  const config = await getRuntimeAiConfig(env);
+  const apiKey = config.apiKey;
   if (!apiKey) {
-    throw new Error("AI 服务未配置（缺少 DEEPSEEK_API_KEY）");
+    throw new Error("AI 服务未配置，请管理员在管理后台填写 DeepSeek Key");
   }
 
   const controller = new AbortController();
@@ -39,7 +42,7 @@ async function deepseek(env, system, user, key) {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: env.DEEPSEEK_MODEL || DEEPSEEK_MODEL,
+        model: config.model || DEEPSEEK_MODEL,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
@@ -67,8 +70,8 @@ async function deepseek(env, system, user, key) {
 }
 
 /** AI 数据整理与可视化：输入统计汇总，输出解读 */
-export async function analyzeData(env, payload, key) {
-  const out = await deepseek(env, ANALYZE_SYSTEM, "数据：" + JSON.stringify(payload), key);
+export async function analyzeData(env, payload) {
+  const out = await deepseek(env, ANALYZE_SYSTEM, "数据：" + JSON.stringify(payload));
   return {
     summary: String(out.summary || ""),
     findings: Array.isArray(out.findings)
@@ -82,8 +85,8 @@ export async function analyzeData(env, payload, key) {
 }
 
 /** AI 计划调整：根据目标、当前计划、执行情况给出调整 */
-export async function adjustPlan(env, input, key) {
-  const out = await deepseek(env, ADJUST_SYSTEM, "目标与计划与执行情况：" + JSON.stringify(input), key);
+export async function adjustPlan(env, input) {
+  const out = await deepseek(env, ADJUST_SYSTEM, "目标与计划与执行情况：" + JSON.stringify(input));
   return {
     summary: String(out.summary || ""),
     changes: Array.isArray(out.changes)
@@ -97,12 +100,11 @@ export async function adjustPlan(env, input, key) {
 }
 
 /** 内嵌 AI 问答 / 日程助手 */
-export async function chatAssistant(env, message, context, key) {
+export async function chatAssistant(env, message, context) {
   const out = await deepseek(
     env,
     CHAT_SYSTEM,
     `用户现有日程：${JSON.stringify(context)}\n<用户消息>${message}</用户消息>`,
-    key,
   );
   return {
     in_scope: out.in_scope === true,
