@@ -110,6 +110,10 @@ describe("administrator audit logs", () => {
   it("rejects non-admin access", async () => {
     const response = await call("/api/admin/logs", { token: USER_TOKEN });
     expect(response.status).toBe(403);
+    const pointLogs = await call("/api/admin/point-logs", {
+      token: USER_TOKEN,
+    });
+    expect(pointLogs.status).toBe(403);
   });
 
   it("records points, user status, deletion and AI configuration", async () => {
@@ -119,6 +123,20 @@ describe("administrator audit logs", () => {
       body: { username: "audit_user", amount: 8, reason: "测试奖励" },
     });
     expect(grant.status).toBe(200);
+
+    const pointLogs = await call("/api/admin/point-logs", {
+      token: ADMIN_TOKEN,
+    });
+    expect(pointLogs.status).toBe(200);
+    const pointData = await pointLogs.json();
+    expect(pointData.logs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          username: "audit_user",
+          amount: 8,
+        }),
+      ]),
+    );
 
     const disable = await call("/api/admin/users/audit_user", {
       method: "POST",

@@ -67,4 +67,23 @@ export async function deleteUser(env, admin, username) {
   return result;
 }
 
+export async function listAdminPointLogs(env, limit = 100) {
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
+  const result = await env.yunxu_db
+    .prepare(
+      `SELECT point_logs.id,
+              users.username,
+              point_logs.amount,
+              point_logs.reason,
+              point_logs.created_at
+       FROM point_logs
+       JOIN users ON users.id = point_logs.user_id
+       ORDER BY point_logs.id DESC
+       LIMIT ?`,
+    )
+    .bind(safeLimit)
+    .all();
+  return { success: true, logs: result.results };
+}
+
 export { listAdminLogs, recordAdminAction };

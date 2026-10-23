@@ -5,6 +5,7 @@ import {
   deleteUser,
   grantPoints,
   listAdminLogs,
+  listAdminPointLogs,
   listUsers,
   recordAdminAction,
   setUserDisabled,
@@ -266,6 +267,27 @@ export default {
         return json(await listAdminLogs(env, new URL(request.url).searchParams.get("limit")));
       } catch (error) {
         console.error("读取管理员日志失败", error);
+        return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
+      }
+    }
+
+    if (
+      url.pathname === "/api/admin/point-logs" &&
+      request.method === "GET"
+    ) {
+      try {
+        const admin = await getAuthUser(request, env);
+        if (!admin || admin.role !== "admin") {
+          return json({ success: false, message: "需要管理员身份" }, { status: 403 });
+        }
+        return json(
+          await listAdminPointLogs(
+            env,
+            new URL(request.url).searchParams.get("limit"),
+          ),
+        );
+      } catch (error) {
+        console.error("读取管理员积分流水失败", error);
         return json({ success: false, message: "服务器暂时出错" }, { status: 500 });
       }
     }

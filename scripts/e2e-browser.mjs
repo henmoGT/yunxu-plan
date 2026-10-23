@@ -357,6 +357,12 @@ async function main() {
   assert(exportCheck, '用户数据导出失败')
   console.log('✓ 用户数据导出')
 
+  const timeCheck = await client.evaluate(
+    "fmtServerTime('2026-10-23 15:20:00')",
+  )
+  assert(timeCheck === '2026-10-23 23:20', `服务端时间未转换为本地时间：${timeCheck}`)
+  console.log('✓ 服务端 UTC 时间本地化')
+
   const confirmCheck = await client.evaluate(`
     (() => {
       confirmSheet('E2E 确认弹窗', '确认');
@@ -635,6 +641,7 @@ async function main() {
         role: ROLE,
         configured: AI_CFG.configured,
         hasLog: document.querySelector('#main').innerText.includes('管理员操作日志'),
+        hasPointLogs: document.querySelector('#main').innerText.includes('积分明细'),
         mainText: document.querySelector('#main').innerText.slice(0, 600),
         leaked: document.body.innerText.includes('sk-e2e-browser'),
         token: TOKEN
@@ -645,6 +652,7 @@ async function main() {
     role: admin.role,
     configured: admin.configured,
     hasLog: admin.hasLog,
+    hasPointLogs: admin.hasPointLogs,
     leaked: admin.leaked,
     mainText: admin.mainText,
   })
@@ -659,6 +667,7 @@ async function main() {
     admin.hasLog = rendered
   }
   assert(admin.role === 'admin' && admin.configured, '管理员 AI 配置失败')
+  assert(admin.hasPointLogs, '管理员积分明细没有显示')
 
   const logs = await fetchJson(`http://127.0.0.1:${port}/api/admin/logs`, {
     headers: { Authorization: `Bearer ${admin.token}` },
