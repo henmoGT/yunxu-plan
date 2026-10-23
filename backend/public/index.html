@@ -49,9 +49,10 @@ nav .plus{background:var(--pri);color:#fff;width:58px;height:58px;border-radius:
 #splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:linear-gradient(160deg,color-mix(in srgb,var(--pri) 22%,var(--bg)),var(--bg))}
 #splash .cloud{font-size:84px;animation:fl 3s ease-in-out infinite}
 @keyframes fl{50%{transform:translateY(-8px)}}
-#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:18px;font-size:13px;display:none;z-index:40;max-width:calc(100vw - 24px);align-items:center;gap:12px}
+#toast{position:fixed;left:50%;top:max(14px,calc(env(safe-area-inset-top,0px) + 10px));transform:translateX(-50%);background:color-mix(in srgb,var(--card) 94%,transparent);color:var(--ink);padding:10px 14px;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 32px rgba(20,35,30,.18);font-size:13px;display:none;z-index:60;width:max-content;max-width:min(480px,calc(100vw - 24px));align-items:center;gap:12px;backdrop-filter:blur(16px);animation:toastIn .18s ease-out}
 #toast .toast-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}
-#toast .toast-action{border:0;background:transparent;color:inherit;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:0;opacity:.85}
+#toast .toast-action{border:0;background:color-mix(in srgb,var(--pri) 10%,var(--card));color:var(--pri);font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:5px 8px;border-radius:8px}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translateX(-50%)}}
 .dots{display:flex;gap:8px;margin:8px 0}.dots i{width:30px;height:30px;border-radius:50%;cursor:pointer;border:3px solid transparent}.dots i.on{border-color:var(--ink)}
 #login{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto;background:var(--bg);text-align:center}
 #fab{position:fixed;right:max(14px,calc(50% - 226px));bottom:104px;width:50px;height:50px;border-radius:50%;border:0;background:var(--card);color:var(--pri);font-size:24px;box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:8;cursor:pointer}
@@ -404,6 +405,29 @@ const K_PAL=[
  ['#f09a43','#ffe3bf','#4a2c12','#fffaf2'],
  ['#5b8def','#dbe6ff','#1f2f52','#f5f8ff']
 ];
+const BOOK_RECOMMENDATIONS=[
+  {name:'学习方法',items:[
+    {id:'learn-1',title:'认知觉醒',total:320},
+    {id:'learn-2',title:'学习之道',total:300},
+    {id:'learn-3',title:'刻意练习',total:320}
+  ]},
+  {name:'成长心理',items:[
+    {id:'mind-1',title:'原子习惯',total:320},
+    {id:'mind-2',title:'被讨厌的勇气',total:260},
+    {id:'mind-3',title:'心流',total:300}
+  ]},
+  {name:'文学经典',items:[
+    {id:'lit-1',title:'活着',total:220},
+    {id:'lit-2',title:'小王子',total:120},
+    {id:'lit-3',title:'百年孤独',total:360}
+  ]},
+  {name:'科技思维',items:[
+    {id:'tech-1',title:'人类简史',total:440},
+    {id:'tech-2',title:'思考，快与慢',total:480},
+    {id:'tech-3',title:'浪潮之巅',total:460}
+  ]}
+];
+let BOOK_PICK=new Set(),BOOK_CAT='学习方法';
 function kIdx(a){return new Date(TODAY+'T00:00:00').getDate()%a.length}
 function knowledgeSheet(tab){tab=tab||'en';const seg=`<div class="seg"><button class="${tab==='en'?'on':''}" onclick="knowledgeSheet('en')">英文</button><button class="${tab==='vis'?'on':''}" onclick="knowledgeSheet('vis')">视觉</button><button class="${tab==='read'?'on':''}" onclick="knowledgeSheet('read')">阅读</button></div>`;openSheet(`<h2 style="margin-top:0">知识积累</h2>`+seg+kBody(tab))}
 function kBody(tab){if(tab==='vis')return kVis();if(tab==='read')return kRead();return kEn()}
@@ -414,8 +438,30 @@ function kVis(){const v=K_VIS[kIdx(K_VIS)],pal=K_PAL[kIdx(K_PAL)];
  return `<div class="card soft"><div class="mut">今日灵感 · ${esc(v.t)}</div><b>${esc(v.name)}</b><div class="mut">${esc(v.note)}</div></div><div class="card"><b>配色灵感</b><div class="row" style="margin-top:8px">${pal.map(c=>`<span style="display:inline-block;width:48px;height:48px;border-radius:12px;background:${c}"></span>`).join('')}</div><div class="mut" style="margin-top:8px">色值：${pal.join(' / ')}</div><button class="btn sm" style="margin-top:8px" onclick="copyPal('${pal.join(',')}')">复制色值</button></div><div class="card"><b>六大分类</b><div class="mut">配色 · 构图 · 设计素材 · 画面参考 · 字体排版 · 其他灵感</div></div>`}
 function copyPal(v){const t=v.split(',').join(' ');if(navigator.clipboard)navigator.clipboard.writeText(t);toast('已复制色值')}
 function kRead(){const b=S.knowledge.books||[],done=S.knowledge.readDate===TODAY;
- return `<div class="card"><div class="row"><b class="sp">我的书架</b><button class="btn sm" onclick="addBook()">添加</button></div>${b.length?b.map(x=>`<div class="task"><div class="sp"><b>${esc(x.title)}</b><div class="mut">${x.progress}/${x.total} 页</div><input type="range" min="0" max="${x.total}" value="${x.progress}" oninput="setBook('${x.id}',this.value)" style="padding:0;border:0"></div><button class="x" onclick="delBook('${x.id}')">🗑</button></div>`).join(''):'<div class="empty">还没有书</div>'}</div><div class="card"><b>今日阅读</b><div class="mut">阅读打卡会同步到服务端积分</div><button class="btn sm" style="margin-top:8px" ${done?'disabled':''} onclick="kReadDone()">${done?'今日已打卡 ✓':'阅读打卡 +1 积分'}</button></div>`}
-function addBook(){const t=prompt('书名');if(!t)return;const total=parseInt(prompt('总页数','200'),10)||200;S.knowledge.books.push({id:uid(),title:t.trim(),total,progress:0});save();knowledgeSheet('read')}
+  return `<div class="card"><div class="row"><b class="sp">我的书架</b><button class="btn sm" onclick="addBook()">添加书籍</button></div>${b.length?b.map(x=>`<div class="task"><div class="sp"><b>${esc(x.title)}</b><div class="mut">${esc(x.cat||'自定义')} · ${x.progress}/${x.total} 页</div><input type="range" min="0" max="${x.total}" value="${x.progress}" oninput="setBook('${x.id}',this.value)" style="padding:0;border:0"></div><button class="x" onclick="delBook('${x.id}')">🗑</button></div>`).join(''):'<div class="empty">还没有书，可按类型批量添加推荐书籍</div>'}</div><div class="card"><b>今日阅读</b><div class="mut">阅读打卡会同步到服务端积分</div><button class="btn sm" style="margin-top:8px" ${done?'disabled':''} onclick="kReadDone()">${done?'今日已打卡 ✓':'阅读打卡 +1 积分'}</button></div>`}
+function addBook(){BOOK_PICK.clear();BOOK_CAT=BOOK_RECOMMENDATIONS[0].name;bookPicker()}
+function bookPicker(cat){
+  if(cat)BOOK_CAT=cat;
+  const group=BOOK_RECOMMENDATIONS.find(g=>g.name===BOOK_CAT)||BOOK_RECOMMENDATIONS[0];
+  const options=group.items.map(item=>{const on=BOOK_PICK.has(item.id);return `<div class="card" style="margin-bottom:8px;border:2px solid ${on?'var(--pri)':'transparent'};background:${on?'color-mix(in srgb,var(--pri) 9%,var(--card))':'var(--card)'};cursor:pointer" onclick="toggleBookRec('${item.id}')"><div class="row"><b class="sp">${esc(item.title)}</b><span class="tag">${on?'已选择':'选择'}</span></div><div class="mut">约 ${item.total} 页 · ${esc(group.name)}</div></div>`}).join('');
+  const selected=[...BOOK_PICK].length;
+  openSheet(`<h2 style="margin-top:0">添加书籍</h2><div class="mut">先按类型选择推荐书籍，可跨分类多选，最后一次加入书架。</div><div class="seg">${BOOK_RECOMMENDATIONS.map(g=>`<button class="${g.name===group.name?'on':''}" onclick="bookPicker('${g.name}')">${esc(g.name)}</button>`).join('')}</div>${options}<button class="btn" style="width:100%;margin:6px 0 14px" ${selected?'':'disabled'} onclick="addPickedBooks()">加入所选${selected?'（'+selected+' 本）':''}</button><div class="card"><b>自定义添加</b><label>书名</label><input id="book-title" maxlength="60" placeholder="输入书名"><label>总页数</label><input id="book-pages" type="number" min="1" max="5000" value="200" inputmode="numeric"><button class="btn ghost sm" style="margin-top:10px" onclick="addCustomBook()">添加到书架</button></div>`)
+}
+function toggleBookRec(id){if(BOOK_PICK.has(id))BOOK_PICK.delete(id);else BOOK_PICK.add(id);bookPicker()}
+function addPickedBooks(){
+  const picked=BOOK_RECOMMENDATIONS.flatMap(g=>g.items.map(item=>({...item,cat:g.name}))).filter(item=>BOOK_PICK.has(item.id));
+  const existing=new Set((S.knowledge.books||[]).map(b=>b.title));
+  const fresh=picked.filter(item=>!existing.has(item.title));
+  if(!fresh.length)return toast('所选书籍已在书架中');
+  S.knowledge.books=S.knowledge.books||[];fresh.forEach(item=>S.knowledge.books.push({id:uid(),title:item.title,total:item.total,progress:0,cat:item.cat}));
+  BOOK_PICK.clear();save();knowledgeSheet('read');toast('已加入 '+fresh.length+' 本书')
+}
+function addCustomBook(){
+  const title=$('#book-title').value.trim(),total=Math.min(5000,Math.max(1,parseInt($('#book-pages').value,10)||200));
+  if(!title)return toast('请输入书名');
+  if((S.knowledge.books||[]).some(b=>b.title===title))return toast('这本书已在书架中');
+  S.knowledge.books=S.knowledge.books||[];S.knowledge.books.push({id:uid(),title:title.slice(0,60),total,progress:0,cat:'自定义'});save();BOOK_PICK.clear();knowledgeSheet('read');toast('已添加《'+title.slice(0,60)+'》')
+}
 function setBook(id,v){const b=S.knowledge.books.find(x=>x.id===id);if(b){b.progress=+v;save()}}
 function delBook(id){S.knowledge.books=S.knowledge.books.filter(x=>x.id!==id);save();knowledgeSheet('read')}
 function kReadDone(){if(S.knowledge.readDate===TODAY)return;S.knowledge.readDate=TODAY;addPts(1,'阅读打卡');save();knowledgeSheet('read');toast('阅读打卡 +1 积分')}
