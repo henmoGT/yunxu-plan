@@ -49,7 +49,9 @@ nav .plus{background:var(--pri);color:#fff;width:58px;height:58px;border-radius:
 #splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:linear-gradient(160deg,color-mix(in srgb,var(--pri) 22%,var(--bg)),var(--bg))}
 #splash .cloud{font-size:84px;animation:fl 3s ease-in-out infinite}
 @keyframes fl{50%{transform:translateY(-8px)}}
-#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:13px;display:none;z-index:40}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:18px;font-size:13px;display:none;z-index:40;max-width:calc(100vw - 24px);align-items:center;gap:12px}
+#toast .toast-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+#toast .toast-action{border:0;background:transparent;color:inherit;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:0;opacity:.85}
 .dots{display:flex;gap:8px;margin:8px 0}.dots i{width:30px;height:30px;border-radius:50%;cursor:pointer;border:3px solid transparent}.dots i.on{border-color:var(--ink)}
 #login{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto;background:var(--bg);text-align:center}
 #fab{position:fixed;right:max(14px,calc(50% - 226px));bottom:104px;width:50px;height:50px;border-radius:50%;border:0;background:var(--card);color:var(--pri);font-size:24px;box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:8;cursor:pointer}
@@ -100,7 +102,10 @@ function firstConflict(){for(let i=0;i<7;i++){const d=addDays(TODAY,i),c=conflic
 function fixPlan(d){const c=conflictsOf(dayTasks(d));if(!c.length)return null;const p=c[0],mv=tm(p.a.s)<=tm(p.b.s)?p.b:p.a,fx=mv===p.b?p.a:p.b,dur=tm(mv.e)-tm(mv.s),ns=freeSlot(d,dur,tm(fx.e),mv.id);return{mv,fx,ns,dur}}
 /* ---- 通用 ---- */
 let view='home',ptab='today';
-const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',1800)};
+let TOAST_H=null;
+const hideToast=()=>{clearTimeout(TOAST_H);const t=$('#toast');if(t)t.style.display='none'};
+const toast=m=>{const t=$('#toast');t.innerHTML='';t.textContent=m;t.style.display='flex';clearTimeout(TOAST_H);TOAST_H=setTimeout(()=>t.style.display='none',1800)};
+const toastAction=(m,actions=[],duration=8000)=>{const t=$('#toast');t.innerHTML='';const text=document.createElement('span');text.textContent=m;t.appendChild(text);if(actions.length){const box=document.createElement('span');box.className='toast-actions';actions.forEach(a=>{const b=document.createElement('button');b.className='toast-action';b.textContent=a.label;b.onclick=()=>{t.style.display='none';a.onClick&&a.onClick()};box.appendChild(b)});t.appendChild(box)}t.style.display='flex';clearTimeout(TOAST_H);TOAST_H=setTimeout(()=>t.style.display='none',duration)};
 let SHEET_HISTORY=false;
 const openSheet=h=>{$('#sheet').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" onclick="closeSheet()">← 返回</button></div>`+h;$('#wrap').style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
 const closeSheet=()=>{$('#wrap').style.display='none';if(SHEET_HISTORY){SHEET_HISTORY=false;try{history.back()}catch(e){}}};
@@ -418,7 +423,7 @@ function kReadDone(){if(S.knowledge.readDate===TODAY)return;S.knowledge.readDate
 let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0,WS_CONFLICT=false,PENDING_CONFLICT=null,WS_NEW=false;
 function setSyncState(t){const el=$('#sync-state');if(el)el.textContent=t||''}
 function backupLocal(name){try{LS.setItem('yunduo_backup_'+name+'_'+Date.now(),JSON.stringify(S))}catch(e){}}
-function scheduleSync(){if(WS_CONFLICT||ROLE!=='user'||!TOKEN)return;if(WS_TIMER)clearTimeout(WS_TIMER);WS_TIMER=setTimeout(()=>{WS_TIMER=null;syncWorkspace()},800)}
+function scheduleSync(){if(WS_CONFLICT||ROLE!=='user'||!TOKEN)return;if(PENDING_CONFLICT&&PENDING_CONFLICT.autoApplied){PENDING_CONFLICT=null;setSyncState('云端已同步');hideToast()}if(WS_TIMER)clearTimeout(WS_TIMER);WS_TIMER=setTimeout(()=>{WS_TIMER=null;syncWorkspace()},800)}
 function snapshotData(){const d={...S};delete d.pts;delete d.ptlog;delete d.aiUse;return d}
 function applyCloud(r){const hasData=r.data&&typeof r.data==='object'&&Object.keys(r.data).length>0;if(hasData){const d={...r.data};delete d.pts;delete d.ptlog;Object.assign(S,d)}else{S.tasks=Array.isArray(r.tasks)?r.tasks:[];S.goals=Array.isArray(r.goals)?r.goals:[];S.review=(r.review&&typeof r.review==='object')?r.review:{}}}
 async function syncWorkspace(){
@@ -444,21 +449,32 @@ async function resolveConflict(token,uid){
  try{
   const r=await api('/api/workspace',{headers:{Authorization:'Bearer '+token}});
   if(uid!==WS_UID)return;
-  WS_REV=Number(r.rev)||0;backupLocal(ME);
-  openConflictSheet(r,token,uid);
+   backupLocal(ME);
+   autoLoadCloud(r,token,uid);
  }catch(e){
   if(uid===WS_UID){setSyncState('云端未同步');toast('冲突处理失败，本地数据已保留')}
  }
 }
-function openConflictSheet(cloud,token,uid){
- PENDING_CONFLICT={cloud,token,uid};WS_CONFLICT=true;
- setSyncState('有冲突，待处理（点击处理）');
- openSheet(`<h2 style="margin-top:0">数据冲突</h2><div class="warn">云端和本地都有数据。已自动备份本地数据，请明确选择处理方式。关闭窗口不会覆盖任何一方。</div><div class="card"><b>云端数据</b><div class="mut">任务 ${cloud.tasks?.length||0} · 目标 ${cloud.goals?.length||0} · 复盘 ${Object.keys(cloud.review||{}).length} 天</div></div><div class="card"><b>本地数据</b><div class="mut">任务 ${S.tasks.length} · 目标 ${S.goals.length} · 复盘 ${Object.keys(S.review||{}).length} 天</div></div><button class="btn" style="width:100%;margin-top:10px" onclick="resolveCloud()">加载云端（推荐）</button><button class="btn ghost" style="width:100%;margin-top:8px" onclick="resolveLocal()">保留本地并覆盖云端</button><button class="btn ghost" style="width:100%;margin-top:8px" onclick="deferConflict()">稍后处理</button>`);
+function cloneWorkspace(value){return JSON.parse(JSON.stringify(value))}
+function autoLoadCloud(cloud,token,uid){
+  const local=cloneWorkspace(S);
+  PENDING_CONFLICT={cloud,token,uid,local,autoApplied:true};
+  applyCloud(cloud);
+  WS_REV=Number(cloud.rev)||0;WS_CONFLICT=false;
+  saveLocal();closeSheet();render();setSyncState('云端已同步 · 点击查看或撤销');
+  toastAction('已自动加载云端数据',[{label:'查看',onClick:()=>{if(PENDING_CONFLICT?.autoApplied)openConflictSheet(cloud,token,uid,local)}},{label:'撤销',onClick:undoAutoCloud}],10000);
 }
-function resolveCloud(){const p=PENDING_CONFLICT;if(!p)return;applyCloud(p.cloud);WS_REV=Number(p.cloud.rev)||0;WS_CONFLICT=false;PENDING_CONFLICT=null;saveLocal();closeSheet();render();setSyncState('云端已同步');toast('已加载云端数据')}
-async function resolveLocal(){const p=PENDING_CONFLICT;if(!p)return;try{const up=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+p.token},body:JSON.stringify({baseRev:WS_REV,tasks:S.tasks,goals:S.goals,review:S.review,data:snapshotData()})});if(p.uid!==WS_UID)return;WS_REV=Number(up.rev)||WS_REV+1;WS_CONFLICT=false;PENDING_CONFLICT=null;closeSheet();setSyncState('云端已同步');toast('已用本地数据覆盖云端')}catch(e){setSyncState('云端未同步');toast(e.message||'覆盖失败，本地数据已保留')}}
+function openConflictSheet(cloud,token,uid,localSnapshot){
+  const local=cloneWorkspace(localSnapshot||PENDING_CONFLICT?.local||S);
+  PENDING_CONFLICT={cloud,token,uid,local,autoApplied:PENDING_CONFLICT?.autoApplied===true};WS_CONFLICT=true;
+ setSyncState('有冲突，待处理（点击处理）');
+  openSheet(`<h2 style="margin-top:0">数据冲突</h2><div class="warn">已保留云端数据和加载前的本地快照。你可以继续使用云端，也可以恢复本地并覆盖云端。</div><div class="card"><b>云端数据</b><div class="mut">任务 ${cloud.tasks?.length||0} · 目标 ${cloud.goals?.length||0} · 复盘 ${Object.keys(cloud.review||{}).length} 天</div></div><div class="card"><b>加载前的本地数据</b><div class="mut">任务 ${local.tasks?.length||0} · 目标 ${local.goals?.length||0} · 复盘 ${Object.keys(local.review||{}).length} 天</div></div><button class="btn" style="width:100%;margin-top:10px" onclick="resolveCloud()">继续使用云端</button><button class="btn ghost" style="width:100%;margin-top:8px" onclick="resolveLocal()">恢复本地并覆盖云端</button><button class="btn ghost" style="width:100%;margin-top:8px" onclick="deferConflict()">稍后处理</button>`);
+}
+function resolveCloud(){const p=PENDING_CONFLICT;if(!p)return;applyCloud(p.cloud);WS_REV=Number(p.cloud.rev)||0;WS_CONFLICT=false;PENDING_CONFLICT=null;saveLocal();closeSheet();render();setSyncState('云端已同步');toast('继续使用云端数据')}
+async function resolveLocal(){const p=PENDING_CONFLICT;if(!p)return;const local=p.local;try{const data={...local};delete data.pts;delete data.ptlog;delete data.aiUse;const up=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+p.token},body:JSON.stringify({baseRev:WS_REV,tasks:local.tasks||[],goals:local.goals||[],review:local.review||{},data})});if(p.uid!==WS_UID)return;const pts=S.pts,ptlog=S.ptlog,aiUse=S.aiUse;S=cloneWorkspace(local);S.pts=pts;S.ptlog=ptlog;S.aiUse=aiUse;WS_REV=Number(up.rev)||WS_REV+1;WS_CONFLICT=false;PENDING_CONFLICT=null;saveLocal();closeSheet();render();setSyncState('云端已同步');toast('已恢复本地数据并覆盖云端')}catch(e){setSyncState('云端未同步');toast(e.message||'覆盖失败，本地数据已保留')}}
+function undoAutoCloud(){const p=PENDING_CONFLICT;if(!p||!p.local)return;const pts=S.pts,ptlog=S.ptlog,aiUse=S.aiUse;S=cloneWorkspace(p.local);S.pts=pts;S.ptlog=ptlog;S.aiUse=aiUse;PENDING_CONFLICT={...p,autoApplied:false};WS_CONFLICT=true;saveLocal();render();setSyncState('已撤销云端加载，待选择');toastAction('已恢复加载前的本地数据',[{label:'查看',onClick:()=>openConflictSheet(p.cloud,p.token,p.uid,p.local)}],8000)}
 function deferConflict(){closeSheet();setSyncState('有冲突，待处理（点击处理）');toast('已保留本地和云端，稍后处理')}
-function handleSyncClick(){if(WS_CONFLICT&&PENDING_CONFLICT)openConflictSheet(PENDING_CONFLICT.cloud,PENDING_CONFLICT.token,PENDING_CONFLICT.uid)}
+function handleSyncClick(){if(PENDING_CONFLICT)openConflictSheet(PENDING_CONFLICT.cloud,PENDING_CONFLICT.token,PENDING_CONFLICT.uid,PENDING_CONFLICT.local)}
 async function loadWorkspace(token,name,uid){
  WS_NEW=false;
  try{
@@ -482,7 +498,7 @@ async function loadWorkspace(token,name,uid){
   }
   if(localHas){
    backupLocal(name);
-   openConflictSheet(r,token,uid);
+   autoLoadCloud(r,token,uid);
    return;
   }
   applyCloud(r);saveLocal();render();setSyncState('云端已同步');
