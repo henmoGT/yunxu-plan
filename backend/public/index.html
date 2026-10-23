@@ -103,6 +103,7 @@ function firstConflict(){for(let i=0;i<7;i++){const d=addDays(TODAY,i),c=conflic
 function fixPlan(d){const c=conflictsOf(dayTasks(d));if(!c.length)return null;const p=c[0],mv=tm(p.a.s)<=tm(p.b.s)?p.b:p.a,fx=mv===p.b?p.a:p.b,dur=tm(mv.e)-tm(mv.s),ns=freeSlot(d,dur,tm(fx.e),mv.id);return{mv,fx,ns,dur}}
 /* ---- 通用 ---- */
 let view='home',ptab='today';
+const VIEWS=['home','plan','stats','me'];
 let TOAST_H=null;
 const hideToast=()=>{clearTimeout(TOAST_H);const t=$('#toast');if(t)t.style.display='none'};
 const toast=m=>{const t=$('#toast');t.innerHTML='';t.textContent=m;t.style.display='flex';clearTimeout(TOAST_H);TOAST_H=setTimeout(()=>t.style.display='none',1800)};
@@ -110,7 +111,7 @@ const toastAction=(m,actions=[],duration=8000)=>{const t=$('#toast');t.innerHTML
 let SHEET_HISTORY=false;
 const openSheet=h=>{$('#sheet').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" onclick="closeSheet()">← 返回</button></div>`+h;$('#wrap').style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
 const closeSheet=()=>{$('#wrap').style.display='none';if(SHEET_HISTORY){SHEET_HISTORY=false;try{history.back()}catch(e){}}};
-const go=v=>{view=v;closeSheet();render()};
+const go=v=>{if(!VIEWS.includes(v))v='home';view=v;try{LS.setItem('yunduo_view_'+ME,v)}catch(e){}closeSheet();render()};
 function applyAccent(){document.documentElement.dataset.accent=S.accent}
 function taskRow(t,conf){return `<div class="task ${t.done?'done':''}" onclick="taskDetail('${t.id}')" style="cursor:pointer"><button class="chk ${t.done?'on':''}" onclick="event.stopPropagation();toggle('${t.id}')">${t.done?'✓':''}</button><div class="sp"><div class="t">${esc(t.title)}</div><div class="mut">${t.s}-${t.e} <span class="tag">${CAT[t.cat]}</span>${t.pri==='high'?'<span class="tag h">高优先</span>':''}${conf.has(t.id)?'<span class="tag h">⚠ 冲突</span>':''}</div></div><button class="x" onclick="event.stopPropagation();delTask('${t.id}')">🗑</button></div>`}
 function taskDetail(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;openSheet(`<h2 style="margin-top:0">任务详情</h2><label>任务名称</label><input id="d-t" value="${esc(t.title)}" maxlength="100"><div class="row"><div class="sp"><label>日期</label><input id="d-d" type="date" value="${t.date}"></div><div class="sp"><label>优先级</label><select id="d-p">${['high','medium','low'].map(p=>`<option value="${p}" ${t.pri===p?'selected':''}>${PRI[p]}</option>`).join('')}</select></div></div><div class="row"><div class="sp"><label>开始</label><input id="d-s" type="time" value="${t.s}"></div><div class="sp"><label>结束</label><input id="d-e" type="time" value="${t.e}"></div></div><label>分类</label><select id="d-c">${Object.keys(CAT).map(c=>`<option value="${c}" ${t.cat===c?'selected':''}>${CAT[c]}</option>`).join('')}</select><div class="row" style="margin-top:14px"><button class="btn ghost sp" onclick="closeSheet()">取消</button><button class="btn sp" onclick="saveTaskEdit('${id}')">保存</button></div>`)}
@@ -299,15 +300,16 @@ async function doLogin(){const u=$('#l-u').value.trim(),p=$('#l-p').value,w=$('#
  if(lm==='admin'){try{const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});if(r.user&&r.user.role==='admin'){TOKEN=r.token||'';return enter(u,'admin',TOKEN,r.user.points)}}catch(e){}return err('管理员账号或密码不对')}
  if(reg){try{const r=await api('/api/register',{method:'POST',body:JSON.stringify({username:u,password:p})});TOKEN=r.token||'';return enter(r.user.username||u,'user',TOKEN,r.user.points)}catch(e){return err(e.message||'注册失败')}}
  try{const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});TOKEN=r.token||'';enter(r.user.username,r.user.role||'user',TOKEN,r.user.points)}catch(e){err(e.message||'账号或密码错误')}}
-async function enter(name,role,token,points){ROLE=role;ME=name;if(token)TOKEN=token;try{LS.setItem('yunduo_token',TOKEN||'');LS.setItem('yunduo_session',role+':'+name)}catch(e){}$('#login').style.display='none';
+async function enter(name,role,token,points,showSplash=true){ROLE=role;ME=name;if(token)TOKEN=token;try{LS.setItem('yunduo_token',TOKEN||'');LS.setItem('yunduo_session',role+':'+name)}catch(e){}$('#login').style.display='none';
  if(role==='admin'){$('#fab').style.display='none';$('#splash').style.display='none';return renderAdmin()}
  K='yunduo_u_'+name;loadS();if(typeof points==='number')S.pts=points;
+ const savedView=LS.getItem('yunduo_view_'+name)||'home';view=VIEWS.includes(savedView)?savedView:'home';
  WS_CONFLICT=false;PENDING_CONFLICT=null;
  WS_UID++;
  $('#splash').style.display='flex';$('#splash').innerHTML='<div class="cloud">☁️</div><h2>正在加载云端数据…</h2>';
  await loadWorkspace(TOKEN,name,WS_UID);
  if(WS_NEW){WS_NEW=false;seedDefaults()}
- view='home';$('#fab').style.display='';splash();$('#splash').style.display='flex';render()}
+ $('#fab').style.display='';if(showSplash){splash();$('#splash').style.display='flex'}else{$('#splash').style.display='none'}render()}
 async function logout(){
  if(WS_TIMER){clearTimeout(WS_TIMER);WS_TIMER=null}
  if(ROLE==='user'&&TOKEN){await Promise.race([syncWorkspace(),new Promise(r=>setTimeout(r,1500))])}
@@ -318,10 +320,10 @@ async function logout(){
  TOKEN='';ROLE=null;ME=null;setSyncState('');$('#aip').style.display='none';AIM.length=1;AIINS=null;$('#main').innerHTML='';$('#nav').innerHTML='';lm='user';loginUI()}
 async function boot(){$('#splash').style.display='none';let s='';try{s=LS.getItem('yunduo_session')||''}catch(e){}const i=s.indexOf(':'),role=s.slice(0,i),name=s.slice(i+1);TOKEN=LS.getItem('yunduo_token')||'';
  if(!TOKEN)return loginUI();
- try{const r=await api('/api/me');if(r.user)return enter(name,r.user.role||'user',TOKEN,r.user.points)}catch(e){}
+ try{const r=await api('/api/me');if(r.user)return enter(name,r.user.role||'user',TOKEN,r.user.points,false)}catch(e){}
  loginUI()}
 async function renderAdmin(){$('#nav').innerHTML='';let U=[],P=0;try{const [r,c]=await Promise.all([api('/api/admin/users'),api('/api/admin/ai-config')]);U=r.users||[];P=U.reduce((a,u)=>a+(u.points||0),0);AI_CFG=c||AI_CFG}catch(e){$('#main').innerHTML=`<div class='warn'>${esc(e.message||'加载失败')}</div>`;return}
- const rows=U.map(u=>`<div class='card'><div class='row'><b class='sp'>${esc(u.username)}${u.role==='admin'?" <span class='tag'>管理员</span>":''}${u.disabled?" <span class='tag h'>已禁用</span>":''}</b><span class='mut'>注册 ${u.created_at||'-'}</span></div><div class='mut'>积分 ${u.points||0} · 最近登录 ${u.last_login||'-'}</div><div class='row' style='margin-top:8px'><button class='btn ghost sm' data-i=${esc(u.username)} onclick=grantPts(this.dataset.i)>发放积分</button>${u.role==='admin'?'':`<button class='btn ghost sm' data-i=${esc(u.username)} onclick=toggleUser(this.dataset.i,${u.disabled?1:0})>${u.disabled?'启用':'禁用'}</button><button class='btn ghost sm' data-i=${esc(u.username)} onclick=delUser(this.dataset.i)>删除</button>`}</div></div>`).join('');
+ const rows=U.map(u=>`<div class='card'><div class='row'><b class='sp'>${esc(u.username)}${u.role==='admin'?" <span class='tag'>管理员</span>":''}${u.disabled?" <span class='tag h'>已禁用</span>":''}</b><span class='mut'>注册 ${u.created_at||'-'}</span></div><div class='mut'>积分 ${u.points||0} · 最近登录 ${u.last_login||'-'}</div><div class='row' style='margin-top:8px'><button class='btn ghost sm' data-i=${esc(u.username)} onclick=grantSheet(this.dataset.i)>发放积分</button>${u.role==='admin'?'':`<button class='btn ghost sm' data-i=${esc(u.username)} onclick=toggleUser(this.dataset.i,${u.disabled?1:0})>${u.disabled?'启用':'禁用'}</button><button class='btn ghost sm' data-i=${esc(u.username)} onclick=delUser(this.dataset.i)>删除</button>`}</div></div>`).join('');
  const cfgText=AI_CFG.source==='environment'?'环境变量已配置':AI_CFG.configured?'中转服务已配置':'未配置';
  $('#main').innerHTML=`<div class='row'><h1 class='sp'>管理后台 <span class='tag'>管理员</span></h1><button class='btn ghost sm' onclick=logout()>退出</button></div><div class='card'><div class='row'><b class='sp'>AI 服务配置</b><span class='tag ${AI_CFG.configured?'':'h'}'>${cfgText}</span></div><div class='mut'>DeepSeek Key 保存在运行后端的电脑 D1 中，通过中转供所有用户使用；浏览器不会读取或保存密钥。</div><label>API Key</label><input id='k-k' type='password' autocomplete='new-password' placeholder='${AI_CFG.configured?'已配置；留空表示不修改':'sk-...'}'><label>模型</label><input id='k-m' value='${esc(AI_CFG.model||'deepseek-chat')}'><div class='row' style='margin-top:10px'><button class='btn sm' onclick=saveKey()>保存到服务器</button><button class='btn ghost sm' onclick=clearKey()>清除中转 Key</button></div>${AI_CFG.updatedAt?`<div class='mut' style='margin-top:8px'>最近更新：${esc(AI_CFG.updatedAt)}${AI_CFG.updatedBy?' · '+esc(AI_CFG.updatedBy):''}</div>`:''}</div><div class='grid'><div class='card'><b>${U.length}</b><div class='mut'>注册用户</div></div><div class='card'><b>${P}</b><div class='mut'>积分总数</div></div></div><h2>用户管理</h2>`+(rows||`<div class='empty'>暂无注册用户</div>`)}
 async function saveKey(){if(ROLE!=='admin')return;const k=$('#k-k').value.trim(),m=$('#k-m').value.trim()||'deepseek-chat';if(k&&!/^sk-[\w-]{10,}$/.test(k))return toast('密钥格式不对');try{AI_CFG=await api('/api/admin/ai-config',{method:'PUT',body:JSON.stringify({apiKey:k,model:m})});renderAdmin();toast('已保存到中转服务器')}catch(e){toast(e.message||'保存失败')}}
@@ -329,14 +331,37 @@ async function clearKey(){if(ROLE!=='admin'||!confirm('清除中转服务器中�
 async function toggleUser(name,current){const disabled=!Number(current);try{await api('/api/admin/users/'+encodeURIComponent(name),{method:'POST',body:JSON.stringify({disabled})});toast(disabled?'已禁用 '+name:'已启用 '+name);renderAdmin()}catch(e){toast(e.message||'操作失败')}}
 async function delUser(name){if(!confirm('删除用户 '+name+' 及其积分记录？'))return;try{await api('/api/admin/users/'+encodeURIComponent(name),{method:'DELETE'});toast('已删除 '+name);renderAdmin()}catch(e){toast(e.message||'删除失败')}}
 function admToggle(n){const U=users(),u=U.find(a=>a.name===n);if(!u)return;u.disabled=!u.disabled;saveUsers(U);renderAdmin()}
-async function grantPts(n){const v=parseInt(prompt('给 '+n+' 发放多少积分？（1-1000）','10'),10);if(!(v>=1&&v<=1000))return;try{await api('/api/admin/grant',{method:'POST',body:JSON.stringify({username:n,amount:v})});toast('已发放 '+v+' 积分给 '+n);renderAdmin()}catch(e){toast(e.message||'发放失败')}}
+function grantSheet(n){openSheet(`<h2 style='margin-top:0'>发放积分</h2><div class='card soft'><b>${esc(n)}</b><div class='mut'>管理员发放不计入每日成长积分上限，并会写入积分流水。</div></div><label>积分数量</label><input id='grant-amount' type='number' min='1' max='1000' value='10' inputmode='numeric'><label>发放说明</label><input id='grant-reason' maxlength='100' placeholder='例如：活动奖励'><div class='row' style='margin-top:14px'><button class='btn ghost sp' onclick=closeSheet()>取消</button><button class='btn sp' onclick="grantPts('${n}')">确认发放</button></div>`)}
+async function grantPts(n){const v=parseInt($('#grant-amount').value,10),reason=$('#grant-reason').value.trim()||'管理员发放';if(!(v>=1&&v<=1000))return toast('积分数量需为 1-1000');try{await api('/api/admin/grant',{method:'POST',body:JSON.stringify({username:n,amount:v,reason})});closeSheet();toast('已发放 '+v+' 积分给 '+n);renderAdmin()}catch(e){toast(e.message||'发放失败')}}
 function admDel(n){if(!confirm('删除用户 '+n+' 及其数据？'))return;saveUsers(users().filter(a=>a.name!==n));try{LS.removeItem('yunduo_u_'+n)}catch(e){}renderAdmin()}
-function addPts(n,why){
+async function addPts(n,why,silent=false){
  const e=S.ptlog.filter(l=>l.d===TODAY&&l.n>0&&!l.sys).reduce((a,l)=>a+l.n,0),g=Math.min(n,10-e);
- if(g<=0)return;
+  if(g<=0)return {ok:false,cap:true,message:'今日积分已达上限'};
  const entry={d:TODAY,n:g,why};
  S.pts+=g;S.ptlog.unshift(entry);save();
- api('/api/points/change',{method:'POST',body:JSON.stringify({amount:g,reason:why})}).then(r=>{S.pts=r.points;if(typeof r.granted==='number'){entry.n=r.granted}save()}).catch(e=>{S.pts-=g;S.ptlog=S.ptlog.filter(x=>x!==entry);save();toast(e.message||'积分同步失败')})
+  try{
+    const r=await api('/api/points/change',{method:'POST',body:JSON.stringify({amount:g,reason:why})});
+    S.pts=r.points;
+    if(typeof r.granted==='number')entry.n=r.granted;
+    save();return {ok:true,granted:typeof r.granted==='number'?r.granted:g,points:S.pts};
+  }catch(e){
+    S.pts-=g;S.ptlog=S.ptlog.filter(x=>x!==entry);save();
+    if(!silent)toast(e.message||'积分同步失败');
+    return {ok:false,cap:/上限/.test(e.message||''),message:e.message||'积分同步失败'};
+  }
+}
+let POINTS_REFRESHING=false;
+async function refreshPoints(silent=true){
+  if(POINTS_REFRESHING||ROLE!=='user'||!TOKEN)return;
+  POINTS_REFRESHING=true;
+  try{
+    const r=await api('/api/points');
+    S.pts=Number(r.points)||0;
+    S.ptlog=(r.logs||[]).map(l=>({d:String(l.created_at||'').slice(0,10),n:Number(l.amount)||0,why:l.reason||'积分变动',sys:Number(l.amount)<0}));
+    saveLocal();
+    if(!silent&&$('#wrap').style.display!=='flex')render();
+  }catch(e){/* keep last known balance */}
+  finally{POINTS_REFRESHING=false}
 }
 function acct(){const u=users().find(a=>a.name===ME)||{},tk=S.tasks;return `<div class='card soft'><div class='row'><span style='font-size:40px'>☁️</span><div class='sp'><b>${esc(ME)}</b> <span class='tag'>用户</span><div class='mut'>注册于 ${u.created||'-'}</div></div><button class='btn ghost sm' onclick=logout()>退出</button></div><div class='grid' style='margin-top:10px'><div><b>${tk.length}</b><div class='mut'>任务（完成 ${tk.filter(t=>t.done).length}）</div></div><div><b>${S.pts}</b><div class='mut'>积分</div></div><div><b>${S.habits.length}</b><div class='mut'>习惯</div></div><div><b>${S.notes.length}</b><div class='mut'>灵感</div></div></div></div>`}
 function shop(){return `<h2>💎 积分与 AI 额度</h2><div class='card soft'><b>我的积分：${S.pts}</b><div class='mut'>用途：AI 助手每次对话 1 积分，AI 数据解读 2 积分，AI 计划调整 2 积分；规则版「制定计划」免费。</div><div class='mut'>获取：注册赠送 100 分；完成任务 +2、习惯打卡 +1、运动记录 +1、英文学习 +1、阅读打卡 +1，每天最多 10 分；也可由管理员发放。</div></div>`}
@@ -357,13 +382,22 @@ function healthSheet(){const p=S.health.p||{},ex=S.health.ex;let c='';
 function saveProfile(){const h=+$('#hp-h').value,w=+$('#hp-w').value,a=+$('#hp-a').value;if(!(h>=100&&h<=230&&w>=20&&w<=250&&a>=10&&a<=100))return toast('请填写合理的身高、体重和年龄');S.health.p={h,w,a,g:$('#hp-g').value,k:+$('#hp-k').value};save();healthSheet();render()}
 function addEx(){const m=+$('#ex-m').value;if(!(m>=1&&m<=600))return toast('时长请填 1-600 分钟');S.health.ex.push({d:TODAY,t:$('#ex-t').value,m});addPts(1,'运动记录');save();healthSheet();render();toast('已打卡')}
 const WC=['上衣','裤装','外套','鞋子','其他'],WS=['四季','春秋','夏','冬'];
-function outfitSheet(){ensureWardrobe();const W=S.wardrobe;openSheet(`<h2 style='margin-top:0'>穿搭助手</h2><div class='card'><b>录入衣物</b><input id='o-n' placeholder='名称，如：白衬衫' style='margin-top:8px'><div class='row' style='margin-top:8px'><select id='o-c'>${WC.map(x=>`<option>${x}</option>`).join('')}</select><select id='o-s'>${WS.map(x=>`<option>${x}</option>`).join('')}</select><input id='o-k' placeholder='颜色'></div><button class='btn sm' style='margin-top:8px' onclick=addCloth()>添加</button></div><div class='card'><details><summary><b>衣橱 ${W.length} 件</b> <span class='mut'>（点击展开/收起）</span></summary><div class='mut'>${WC.map(c=>c+' '+W.filter(x=>x.c===c).length).join(' · ')}</div>${WS.map(s=>{const items=W.filter(x=>x.s===s);return items.length?`<div class='mut' style='margin-top:8px'>${s}</div>`+items.map(x=>`<div class='task'><div class='sp'>${esc(x.n)}<div class='mut'>${x.c}${x.k?' · '+esc(x.k):''}</div></div><button class='x' data-i=${x.id} onclick=delCloth(this.dataset.i)>🗑</button></div>`).join(''):''}).join('')}</details><button class='btn ghost sm' style='margin-top:8px' onclick="restoreWardrobe()">恢复预设</button></div><div class='card'><b>今日穿搭</b><div class='row' style='margin-top:8px'><input id='o-t' type='number' placeholder='今天气温 ℃'><select id='o-o'>${['日常','上课','运动','约会'].map(x=>`<option>${x}</option>`).join('')}</select></div><button class='btn sm' style='margin-top:8px' onclick=genOutfit()>生成方案</button><div id='o-out'></div></div>`)}
+const OUTFIT_RULES={
+  '日常':{focus:'优先舒适、耐走和方便增减衣物，适合日常通勤与临时外出。',prefer:['t恤','卫衣','牛仔','小白鞋','休闲','针织'],avoid:[],layerBelow:18},
+  '上课':{focus:'以整洁、利落和久坐舒适为主，减少过厚层次和夸张配饰。',prefer:['衬衫','西裤','针织','皮鞋','西装','毛衣'],avoid:['凉鞋','短裤'],layerBelow:22},
+  '运动':{focus:'优先透气、排汗和方便活动，鞋子以缓震、包脚为第一优先。',prefer:['运动','速干','跑','球鞋','卫衣','短裤','轻便'],avoid:['衬衫','西裤','皮鞋','高跟'],layerBelow:12},
+  '约会':{focus:'在温度合适的前提下增加层次和色彩呼应，整体保持干净、有重点。',prefer:['浅蓝','白','牛仔','风衣','夹克','毛衣','靴'],avoid:['速干','运动裤'],layerBelow:24}
+};
+function outfitScore(item,rules,need){const text=(item.n+' '+item.k+' '+(item.c||'')).toLowerCase();let score=item.s===need?4:item.s==='四季'?2:0;rules.prefer.forEach(word=>{if(text.includes(word.toLowerCase()))score+=3});rules.avoid.forEach(word=>{if(text.includes(word.toLowerCase()))score-=5});return score}
+function outfitSheet(){ensureWardrobe();const W=S.wardrobe;openSheet(`<h2 style='margin-top:0'>穿搭助手</h2><div class='card'><b>录入衣物</b><input id='o-n' placeholder='名称，如：白衬衫' style='margin-top:8px'><div class='row' style='margin-top:8px'><select id='o-c'>${WC.map(x=>`<option>${x}</option>`).join('')}</select><select id='o-s'>${WS.map(x=>`<option>${x}</option>`).join('')}</select><input id='o-k' placeholder='颜色'></div><button class='btn sm' style='margin-top:8px' onclick=addCloth()>添加</button></div><div class='card'><details><summary><b>衣橱 ${W.length} 件</b> <span class='mut'>（点击展开/收起）</span></summary><div class='mut'>${WC.map(c=>c+' '+W.filter(x=>x.c===c).length).join(' · ')}</div>${WS.map(s=>{const items=W.filter(x=>x.s===s);return items.length?`<div class='mut' style='margin-top:8px'>${s}</div>`+items.map(x=>`<div class='task'><div class='sp'>${esc(x.n)}<div class='mut'>${x.c}${x.k?' · '+esc(x.k):''}</div></div><button class='x' data-i=${x.id} onclick=delCloth(this.dataset.i)>🗑</button></div>`).join(''):''}).join('')}</details><button class='btn ghost sm' style='margin-top:8px' onclick="restoreWardrobe()">恢复预设</button></div><div class='card'><b>今日穿搭</b><div class='row' style='margin-top:8px'><input id='o-t' type='number' placeholder='今天气温 ℃' onchange="if(this.value!=='')genOutfit()"><select id='o-o' onchange="if($('#o-t').value!=='')genOutfit()">${Object.keys(OUTFIT_RULES).map(x=>`<option>${x}</option>`).join('')}</select></div><button class='btn sm' style='margin-top:8px' onclick=genOutfit()>生成方案</button><div id='o-out'></div></div>`)}
 function addCloth(){const n=$('#o-n').value.trim();if(!n)return toast('请填写衣物名称');S.wardrobe.push({id:uid(),n:n.slice(0,30),c:$('#o-c').value,s:$('#o-s').value,k:$('#o-k').value.trim().slice(0,10)});save();outfitSheet();render()}
 function delCloth(id){S.wardrobe=S.wardrobe.filter(x=>x.id!==id);save();outfitSheet();render()}
-function genOutfit(){const t=+$('#o-t').value,o=$('#o-out');if($('#o-t').value===''||isNaN(t))return o.innerHTML="<div class='warn'>请输入今天的大致气温。</div>";
- const need=t<10?'冬':t<=20?'春秋':'夏',ls=t>20?['上衣','裤装','鞋子']:['上衣','外套','裤装','鞋子'],got=[],miss=[];
- ls.forEach(c=>{const x=S.wardrobe.find(y=>y.c===c&&(y.s===need||y.s==='四季'));x?got.push(c+'：'+esc(x.n)+(x.k?'（'+esc(x.k)+'）':'')):miss.push(c)});
- o.innerHTML=`<div class='card soft' style='margin:10px 0 0'><b>${t}℃ · ${$('#o-o').value}</b><div>${got.join('<br>')||'衣橱里暂无合适单品'}</div>${miss.length?`<div class='warn'>衣橱缺少适合「${need}」的：${miss.join('、')}</div>`:''}<div class='mut'>按气温分层的规则生成，非 AI；气温需你手动输入。</div></div>`}
+function genOutfit(){const t=+$('#o-t').value,o=$('#o-out'),scene=$('#o-o').value;if($('#o-t').value===''||isNaN(t))return o.innerHTML="<div class='warn'>请输入今天的大致气温。</div>";
+ const rules=OUTFIT_RULES[scene]||OUTFIT_RULES['日常'],need=t<10?'冬':t<=20?'春秋':'夏',cats=['上衣','裤装','鞋子'],got=[],miss=[];
+ if(t<rules.layerBelow)cats.splice(2,0,'外套');if(scene==='约会'||need==='冬')cats.push('其他');
+ cats.forEach(c=>{const candidates=S.wardrobe.filter(y=>y.c===c&&(y.s===need||y.s==='四季')).sort((a,b)=>outfitScore(b,rules,need)-outfitScore(a,rules,need));candidates.length?got.push({cat:c,item:candidates[0]}):miss.push(c)});
+ const colors=[...new Set(got.map(x=>x.item.k).filter(Boolean))],colorNote=colors.length>1?'颜色组合：'+colors.join(' + ')+'，建议保留一个主色、一个辅助色。':'建议用鞋包或配饰增加一个呼应色。';
+ o.innerHTML=`<div class='card soft' style='margin:10px 0 0'><div class='row'><b class='sp'>${t}℃ · ${esc(scene)}</b><span class='tag'>${need}</span></div><div class='mut' style='margin:6px 0 10px'>${esc(rules.focus)}</div>${got.length?got.map(x=>`<div class='task'><div class='sp'><div class='mut'>${x.cat}</div><b>${esc(x.item.n)}</b>${x.item.k?`<div class='mut'>${esc(x.item.k)}</div>`:''}</div></div>`).join(''):'<div>衣橱里暂无合适单品。</div>'}${miss.length?`<div class='warn'>衣橱缺少适合「${need}」的：${miss.join('、')}</div>`:''}<div class='mut' style='margin-top:8px'>${colorNote}</div><div class='mut' style='margin-top:6px'>按气温、季节和场景偏好生成，非 AI。</div></div>`}
 /* ---- 启动页 ---- */
 const QUOTES=['慢慢来，比较快。','今天的你，已经比昨天更靠近目标。','把大目标拆小，今天只做一小步。','认真生活的人，自带光亮。','先开始，再变好。'];
 function splash(){const d=new Date();const q=QUOTES[(d.getDate()+d.getMonth())%QUOTES.length];
@@ -427,7 +461,7 @@ const BOOK_RECOMMENDATIONS=[
     {id:'tech-3',title:'浪潮之巅',total:460}
   ]}
 ];
-let BOOK_PICK=new Set(),BOOK_CAT='学习方法';
+let BOOK_PICK=new Set(),BOOK_CAT='学习方法',BOOK_VIBRATE_LAST=0;
 function kIdx(a){return new Date(TODAY+'T00:00:00').getDate()%a.length}
 function knowledgeSheet(tab){tab=tab||'en';const seg=`<div class="seg"><button class="${tab==='en'?'on':''}" onclick="knowledgeSheet('en')">英文</button><button class="${tab==='vis'?'on':''}" onclick="knowledgeSheet('vis')">视觉</button><button class="${tab==='read'?'on':''}" onclick="knowledgeSheet('read')">阅读</button></div>`;openSheet(`<h2 style="margin-top:0">知识积累</h2>`+seg+kBody(tab))}
 function kBody(tab){if(tab==='vis')return kVis();if(tab==='read')return kRead();return kEn()}
@@ -438,7 +472,7 @@ function kVis(){const v=K_VIS[kIdx(K_VIS)],pal=K_PAL[kIdx(K_PAL)];
  return `<div class="card soft"><div class="mut">今日灵感 · ${esc(v.t)}</div><b>${esc(v.name)}</b><div class="mut">${esc(v.note)}</div></div><div class="card"><b>配色灵感</b><div class="row" style="margin-top:8px">${pal.map(c=>`<span style="display:inline-block;width:48px;height:48px;border-radius:12px;background:${c}"></span>`).join('')}</div><div class="mut" style="margin-top:8px">色值：${pal.join(' / ')}</div><button class="btn sm" style="margin-top:8px" onclick="copyPal('${pal.join(',')}')">复制色值</button></div><div class="card"><b>六大分类</b><div class="mut">配色 · 构图 · 设计素材 · 画面参考 · 字体排版 · 其他灵感</div></div>`}
 function copyPal(v){const t=v.split(',').join(' ');if(navigator.clipboard)navigator.clipboard.writeText(t);toast('已复制色值')}
 function kRead(){const b=S.knowledge.books||[],done=S.knowledge.readDate===TODAY;
-  return `<div class="card"><div class="row"><b class="sp">我的书架</b><button class="btn sm" onclick="addBook()">添加书籍</button></div>${b.length?b.map(x=>`<div class="task"><div class="sp"><b>${esc(x.title)}</b><div class="mut">${esc(x.cat||'自定义')} · ${x.progress}/${x.total} 页</div><input type="range" min="0" max="${x.total}" value="${x.progress}" oninput="setBook('${x.id}',this.value)" style="padding:0;border:0"></div><button class="x" onclick="delBook('${x.id}')">🗑</button></div>`).join(''):'<div class="empty">还没有书，可按类型批量添加推荐书籍</div>'}</div><div class="card"><b>今日阅读</b><div class="mut">阅读打卡会同步到服务端积分</div><button class="btn sm" style="margin-top:8px" ${done?'disabled':''} onclick="kReadDone()">${done?'今日已打卡 ✓':'阅读打卡 +1 积分'}</button></div>`}
+  return `<div class="card"><div class="row"><b class="sp">我的书架</b><button class="btn sm" onclick="addBook()">添加书籍</button></div>${b.length?b.map(x=>`<div class="task" style="align-items:flex-start"><div class="sp"><b>${esc(x.title)}</b><div class="mut">${esc(x.cat||'自定义')} · <span id="book-count-${x.id}">${x.progress}/${x.total} 页</span></div><input id="book-range-${x.id}" type="range" min="0" max="${x.total}" value="${x.progress}" oninput="setBook('${x.id}',this.value,'range')" style="padding:0;border:0"><div class="row" style="margin-top:6px"><input id="book-page-${x.id}" type="number" min="0" max="${x.total}" value="${x.progress}" inputmode="numeric" oninput="setBook('${x.id}',this.value,'number')" style="width:88px"><span class="mut">/ ${x.total} 页</span></div></div><button class="x" onclick="delBook('${x.id}')">🗑</button></div>`).join(''):'<div class="empty">还没有书，可按类型批量添加推荐书籍</div>'}</div><div class="card"><b>今日阅读</b><div class="mut">阅读打卡会同步到服务端积分；每日成长积分上限为 10 分。</div><button class="btn sm" style="margin-top:8px" ${done?'disabled':''} onclick="kReadDone()">${done?'今日已打卡 ✓':'阅读打卡 +1 积分'}</button></div>`}
 function addBook(){BOOK_PICK.clear();BOOK_CAT=BOOK_RECOMMENDATIONS[0].name;bookPicker()}
 function bookPicker(cat){
   if(cat)BOOK_CAT=cat;
@@ -462,9 +496,31 @@ function addCustomBook(){
   if((S.knowledge.books||[]).some(b=>b.title===title))return toast('这本书已在书架中');
   S.knowledge.books=S.knowledge.books||[];S.knowledge.books.push({id:uid(),title:title.slice(0,60),total,progress:0,cat:'自定义'});save();BOOK_PICK.clear();knowledgeSheet('read');toast('已添加《'+title.slice(0,60)+'》')
 }
-function setBook(id,v){const b=S.knowledge.books.find(x=>x.id===id);if(b){b.progress=+v;save()}}
+function bookVibrate(){if(!navigator.vibrate)return;const now=Date.now();if(now-BOOK_VIBRATE_LAST<80)return;BOOK_VIBRATE_LAST=now;navigator.vibrate(8)}
+function setBook(id,v,source){
+  const b=S.knowledge.books.find(x=>x.id===id);if(!b||v==='')return;
+  const total=Math.max(1,Number(b.total)||1),progress=Math.min(total,Math.max(0,parseInt(v,10)||0));
+  b.progress=progress;
+  if(source==='range')bookVibrate();
+  const count=$('#book-count-'+id),range=$('#book-range-'+id),page=$('#book-page-'+id);
+  if(count)count.textContent=progress+'/'+total+' 页';
+  if(source!=='range'&&range)range.value=progress;
+  if(source!=='number'&&page)page.value=progress;
+  if(source==='number'&&page&&Number(page.value)!==progress)page.value=progress;
+  save()
+}
 function delBook(id){S.knowledge.books=S.knowledge.books.filter(x=>x.id!==id);save();knowledgeSheet('read')}
-function kReadDone(){if(S.knowledge.readDate===TODAY)return;S.knowledge.readDate=TODAY;addPts(1,'阅读打卡');save();knowledgeSheet('read');toast('阅读打卡 +1 积分')}
+async function kReadDone(){
+  if(S.knowledge.readDate===TODAY)return toast('今日已经阅读打卡');
+  const result=await addPts(1,'阅读打卡',true);
+  if(result.ok){
+    S.knowledge.readDate=TODAY;save();knowledgeSheet('read');toast('阅读打卡成功 +'+result.granted+' 积分，当前 '+result.points+' 分');
+  }else if(result.cap){
+    S.knowledge.readDate=TODAY;save();knowledgeSheet('read');toast('阅读已打卡；今日成长积分已达 10 分上限');
+  }else{
+    knowledgeSheet('read');toast(result.message||'阅读打卡失败，请重试');
+  }
+}
 /* ---- 工作区云同步 ---- */
 let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0,WS_CONFLICT=false,PENDING_CONFLICT=null,WS_NEW=false;
 function setSyncState(t){const el=$('#sync-state');if(el)el.textContent=t||''}
@@ -554,22 +610,28 @@ async function loadWorkspace(token,name,uid){
  }
 }
 window.addEventListener('storage',e=>{if(e.key===K&&ROLE==='user'){loadS();render();toast('数据已从其他标签页更新')}});
+window.addEventListener('focus',()=>refreshPoints(false));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPoints(false)});
 const PRESET_WARDROBE=[
  {n:'白衬衫',c:'上衣',s:'四季',k:'白色'},
  {n:'黑色T恤',c:'上衣',s:'夏',k:'黑色'},
  {n:'灰色卫衣',c:'上衣',s:'春秋',k:'灰色'},
  {n:'高领毛衣',c:'上衣',s:'冬',k:'米色'},
  {n:'浅蓝衬衫',c:'上衣',s:'春秋',k:'浅蓝'},
+  {n:'速干运动上衣',c:'上衣',s:'四季',k:'黑色'},
  {n:'直筒牛仔裤',c:'裤装',s:'四季',k:'蓝色'},
  {n:'黑色西裤',c:'裤装',s:'四季',k:'黑色'},
+  {n:'轻便运动长裤',c:'裤装',s:'四季',k:'深灰'},
  {n:'短裤',c:'裤装',s:'夏',k:'卡其'},
  {n:'加绒长裤',c:'裤装',s:'冬',k:'深灰'},
  {n:'卡其风衣',c:'外套',s:'春秋',k:'卡其'},
  {n:'黑色西装外套',c:'外套',s:'春秋',k:'黑色'},
  {n:'羽绒服',c:'外套',s:'冬',k:'藏青'},
  {n:'牛仔夹克',c:'外套',s:'春秋',k:'蓝色'},
+  {n:'轻薄运动外套',c:'外套',s:'春秋',k:'蓝色'},
  {n:'小白鞋',c:'鞋子',s:'四季',k:'白色'},
  {n:'黑色皮鞋',c:'鞋子',s:'四季',k:'黑色'},
+  {n:'缓震跑鞋',c:'鞋子',s:'四季',k:'白色'},
  {n:'凉鞋',c:'鞋子',s:'夏',k:'棕色'},
  {n:'雪地靴',c:'鞋子',s:'冬',k:'棕色'},
  {n:'围巾',c:'其他',s:'冬',k:'灰色'},
