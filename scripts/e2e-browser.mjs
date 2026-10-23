@@ -368,6 +368,85 @@ async function main() {
   assert(confirmCheck, '应用内确认弹窗未正常显示')
   console.log('✓ 应用内确认弹窗')
 
+  const quickRecord = await client.evaluate(`
+    (() => {
+      S.habits = [{ id: 'e2e-habit', name: 'E2E 习惯', log: [] }];
+      go('home');
+      document.querySelector('#quick-note').value = 'E2E 首页灵感';
+      quickAddNote();
+      ck('e2e-habit');
+      rv('done', 'E2E 今日复盘');
+      return {
+        note: S.notes.some(item => item.text === 'E2E 首页灵感'),
+        habit: S.habits[0].log.includes(TODAY),
+        review: S.review[TODAY].done === 'E2E 今日复盘',
+        inline: document.querySelector('#main').innerText.includes('今日快速记录')
+      };
+    })()
+  `)
+  assert(
+    quickRecord.note && quickRecord.habit && quickRecord.review && quickRecord.inline,
+    '首页快捷记录失败',
+  )
+  console.log('✓ 首页习惯、灵感与复盘')
+
+  const goalCheck = await client.evaluate(`
+    (() => {
+      S.goals = [{
+        id: 'e2e-goal',
+        name: 'E2E 长期目标',
+        due: addDays(TODAY, 10),
+        created: TODAY,
+        p: 0,
+        milestones: [
+          { id: 'm1', text: '完成第一步', done: true },
+          { id: 'm2', text: '完成第二步', done: false }
+        ]
+      }];
+      S.tasks = [
+        { id: 'g1', title: '目标任务 1', date: TODAY, s: '08:00', e: '08:30', goalId: 'e2e-goal', done: true, cat: 'study' },
+        { id: 'g2', title: '目标任务 2', date: TODAY, s: '09:00', e: '09:30', goalId: 'e2e-goal', done: false, cat: 'study' }
+      ];
+      save();
+      return {
+        progress: goalProgress(S.goals[0]),
+        deadline: deadlineInfo(S.goals[0].due).text,
+        time: goalTimeProgress(S.goals[0])
+      };
+    })()
+  `)
+  assert(
+    goalCheck.progress === 50 &&
+      goalCheck.deadline.includes('剩余') &&
+      goalCheck.time === 0,
+    '长期目标自动进度或截止日期计算失败',
+  )
+  console.log('✓ 长期任务关联、里程碑与时间进度')
+
+  const importCheck = await client.evaluate(`
+    (() => {
+      const before = S.tasks.length;
+      const payload = {
+        tasks: [{ id: 'import-task', title: '导入任务', date: TODAY, s: '11:00', e: '11:30', done: false, cat: 'study' }],
+        goals: [],
+        habits: [],
+        notes: [{ id: 'import-note', text: '导入灵感', d: TODAY }],
+        review: { [TODAY]: { done: '导入复盘', block: '', plan: '' } },
+        health: { ex: [], diet: [] },
+        knowledge: { books: [] }
+      };
+      PENDING_IMPORT = importObject(payload);
+      applyImport(false);
+      return {
+        tasks: S.tasks.length === before + 1 && S.tasks.some(item => item.id === 'import-task'),
+        notes: S.notes.some(item => item.id === 'import-note'),
+        review: S.review[TODAY]?.done === '导入复盘'
+      };
+    })()
+  `)
+  assert(importCheck.tasks && importCheck.notes && importCheck.review, 'JSON 数据合并导入失败')
+  console.log('✓ JSON 数据导入与合并')
+
   const reading = await client.evaluate(`
     (() => {
       const id = 'e2e-book';
