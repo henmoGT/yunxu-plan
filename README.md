@@ -102,6 +102,8 @@ Cloudflare Tunnel、`trycloudflare.com` 和本机 `127.0.0.1` 不建议经过 Cl
 
 如果不想反复开关代理，可以在 Clash 中把 `trycloudflare.com`、`argotunnel.com` 和 `cloudflared.exe` 设为直连，把 GitHub 保持走代理。
 
+Cloudflare Quick Tunnel 本身没有可用性保证。如果终端显示隧道注册成功、但公网地址返回 Error 1033，这属于 Cloudflare 临时路由故障，不是应用数据或 D1 故障。现场演示应优先使用手机热点 + 局域网模式。
+
 本地 `backend/.dev.vars` 示例：
 
 ```

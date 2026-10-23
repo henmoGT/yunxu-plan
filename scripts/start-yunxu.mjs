@@ -466,25 +466,21 @@ function findCloudflared() {
   return candidates.find((candidate) => existsSync(candidate)) || 'cloudflared'
 }
 
-function hasProxyProcess() {
-  if (process.platform !== 'win32') return false
-  const result = spawnSync('tasklist', ['/FO', 'CSV', '/NH'], {
-    encoding: 'utf8',
-    windowsHide: true,
-    timeout: 5000,
-  })
-  return /clash|mihomo|v2ray|xray|sing-box/i.test(result.stdout || '')
+function hasTunnelProxy() {
+  return Object.keys(networkInterfaces()).some((name) =>
+    /tun|tap|wintun|wireguard|vpn|clash|kite/i.test(name),
+  )
 }
 
 async function waitForPublicReady(url) {
   console.log('公网地址已分配，正在等待 Cloudflare 隧道完成注册...')
 
-  for (let attempt = 0; attempt < 20; attempt++) {
+  for (let attempt = 0; attempt < 12; attempt++) {
     if (stopping || exited) return false
 
     try {
       const response = await fetch(`${url}/api/status`, {
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(2000),
       })
       const status = response.ok ? await response.json() : null
       if (status?.name === '云序计划') {
@@ -503,16 +499,17 @@ async function waitForPublicReady(url) {
     await new Promise((resolveWait) => setTimeout(resolveWait, 1000))
   }
 
-  console.warn('\n公网地址已经分配，但健康检查暂未通过。')
-  console.warn('这通常是 Cloudflare 临时隧道仍在建立，请稍后重新启动。')
-  console.warn('未自动打开浏览器，避免再次进入 Error 1033 页面。')
+  console.warn('\nCloudflare 已注册隧道，但公网健康检查未通过。')
+  console.warn('临时地址:', url)
+  console.warn('可以先让手机尝试该地址；如果出现 Error 1033，说明 Cloudflare 临时路由当前不可用。')
+  console.warn('比赛或现场展示建议改用模式 1，并通过手机热点连接电脑。')
   return false
 }
 
 function startTunnel() {
-  if (hasProxyProcess()) {
-    console.warn('检测到代理或 VPN 正在运行。')
-    console.warn('如果公网健康检查失败，请暂时关闭系统代理和 TUN，再重新启动。')
+  if (hasTunnelProxy()) {
+    console.warn('检测到代理 TUN/VPN 虚拟网卡。')
+    console.warn('Cloudflare 临时隧道可能受影响，失败时请关闭 TUN 后重试。')
   }
   console.log('正在创建 Cloudflare 临时公网地址...')
   tunnel = spawn(
