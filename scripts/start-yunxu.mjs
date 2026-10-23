@@ -17,6 +17,7 @@ let tunnel = null
 let stopping = false
 let exited = false
 let publicUrl = ''
+let publicCheckStarted = false
 
 function isPortOpen() {
   return new Promise((resolvePort) => {
@@ -459,11 +460,51 @@ function findCloudflared() {
   return candidates.find((candidate) => existsSync(candidate)) || 'cloudflared'
 }
 
+async function waitForPublicReady(url) {
+  console.log('公网地址已分配，正在等待 Cloudflare 隧道完成注册...')
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (stopping || exited) return false
+
+    try {
+      const response = await fetch(`${url}/api/status`, {
+        signal: AbortSignal.timeout(3000),
+      })
+      const status = response.ok ? await response.json() : null
+      if (status?.name === '云序计划') {
+        console.log('\n========================================')
+        console.log('公网地址:', url)
+        console.log('手机、电脑和其他设备可以使用任意网络访问。')
+        console.log('电脑和此窗口必须保持运行，关闭后地址立即失效。')
+        console.log('========================================\n')
+        openBrowser(url)
+        return true
+      }
+    } catch {
+      /* Cloudflare DNS or tunnel connection may still be initializing */
+    }
+
+    await new Promise((resolveWait) => setTimeout(resolveWait, 1000))
+  }
+
+  console.warn('\n公网地址已经分配，但健康检查暂未通过。')
+  console.warn('这通常是 Cloudflare 临时隧道仍在建立，请稍后重新启动。')
+  console.warn('未自动打开浏览器，避免再次进入 Error 1033 页面。')
+  return false
+}
+
 function startTunnel() {
   console.log('正在创建 Cloudflare 临时公网地址...')
   tunnel = spawn(
     findCloudflared(),
-    ['tunnel', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate'],
+    [
+      'tunnel',
+      '--url',
+      `http://127.0.0.1:${port}`,
+      '--no-autoupdate',
+      '--protocol',
+      'http2',
+    ],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
@@ -473,20 +514,20 @@ function startTunnel() {
   let buffer = ''
   const handleOutput = (data) => {
     const text = data.toString()
-    process.stdout.write(text)
     buffer += text
-    if (publicUrl) return
-
-    const match = buffer.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i)
-    if (!match) return
-
-    publicUrl = match[0]
-    console.log('\n========================================')
-    console.log('公网地址:', publicUrl)
-    console.log('手机、电脑和评委可以使用任意网络访问。')
-    console.log('电脑和此窗口必须保持运行，关闭后地址立即失效。')
-    console.log('========================================\n')
-    openBrowser(publicUrl)
+    const visibleText = text.replace(
+      /https:\/\/[a-z0-9-]+\.trycloudflare\.com/gi,
+      '[等待验证的临时地址]',
+    )
+    process.stdout.write(visibleText)
+    if (!publicUrl) {
+      const match = buffer.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i)
+      if (match) publicUrl = match[0]
+    }
+    if (publicUrl && !publicCheckStarted) {
+      publicCheckStarted = true
+      waitForPublicReady(publicUrl)
+    }
   }
 
   tunnel.stdout.on('data', handleOutput)
@@ -502,6 +543,7 @@ function startTunnel() {
   tunnel.on('exit', (code) => {
     if (!stopping) {
       console.error('cloudflared 已退出，退出代码:', code)
+      console.error('此前的临时公网地址已经失效，重新启动会生成新地址。')
       stop(code || 1)
     }
   })
