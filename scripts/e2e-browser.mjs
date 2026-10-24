@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -12,6 +12,7 @@ const port = 20000 + (Date.now() % 10000)
 const debugPort = port + 1
 const stateDir = resolve(backend, '.wrangler', `e2e-state-${runId}`)
 const profileDir = resolve(backend, '.wrangler', `e2e-edge-${runId}`)
+const screenshotDir = resolve(root, 'output', 'screenshots')
 const username = `admin`
 const password = `E2ePass-${runId}`
 const edgeCandidates = [
@@ -84,6 +85,15 @@ async function waitFor(check, timeout = 20000, interval = 250) {
     await delay(interval)
   }
   return false
+}
+
+async function captureScreenshot(name) {
+  const result = await client.send('Page.captureScreenshot', {
+    format: 'png',
+    fromSurface: true,
+    captureBeyondViewport: false,
+  })
+  writeFileSync(resolve(screenshotDir, name), Buffer.from(result.data, 'base64'))
 }
 
 async function fetchJson(url, init) {
@@ -186,6 +196,7 @@ async function main() {
   rmSync(stateDir, { recursive: true, force: true })
   rmSync(profileDir, { recursive: true, force: true })
   mkdirSync(profileDir, { recursive: true })
+  mkdirSync(screenshotDir, { recursive: true })
 
   const init = spawnSync(
     process.execPath,
@@ -440,6 +451,26 @@ async function main() {
   console.log('✓ 护眼、浅色与深色主题背景')
   console.log('✓ 三种主题 × 四种强调色文字对比度')
 
+  await client.evaluate(`
+    (() => {
+      const previous = { theme: S.theme, accent: S.accent };
+      S.theme = 'dark';
+      S.accent = 'pink';
+      applyAccent();
+      view = 'home';
+      render();
+      window.__e2eThemeCleanup = () => {
+        S.theme = previous.theme;
+        S.accent = previous.accent;
+        applyAccent();
+        render();
+      };
+      return true;
+    })()
+  `)
+  await captureScreenshot('04-深色主题.png')
+  await client.evaluate("window.__e2eThemeCleanup(); true")
+
   await client.send('Emulation.setDeviceMetricsOverride', {
     width: 320,
     height: 720,
@@ -533,6 +564,7 @@ async function main() {
     deviceScaleFactor: 1,
     mobile: true,
   })
+  await captureScreenshot('02-数据与备份.png')
   await client.evaluate("closeSheet(); go('home'); true")
   console.log('✓ 我的页数据与备份合并')
 
@@ -584,6 +616,8 @@ async function main() {
       quickRecord.open,
     '首页快捷记录失败',
   )
+  await client.evaluate("go('home'); true")
+  await captureScreenshot('01-首页工作台.png')
   console.log('✓ 首页习惯、灵感与复盘')
 
   const adjustActions = await client.evaluate(`
@@ -607,12 +641,14 @@ async function main() {
         synced: (AIM[AIM.length - 1]?.t || '').includes('本周安排偏满'),
         generateReplaced: !document.querySelector('#adj-run')
       };
-      closeSheet();
-      api = originalApi;
-      spend = originalSpend;
-      S.pts = originalPoints;
-      AIM.length = originalAiLength;
-      go('home');
+      window.__e2eAdjustCleanup = () => {
+        closeSheet();
+        api = originalApi;
+        spend = originalSpend;
+        S.pts = originalPoints;
+        AIM.length = originalAiLength;
+        go('home');
+      };
       return result;
     })()
   `)
@@ -625,6 +661,8 @@ async function main() {
       adjustActions.generateReplaced,
     `AI 计划调整后续动作失败：${JSON.stringify(adjustActions)}`,
   )
+  await captureScreenshot('03-AI调整反馈.png')
+  await client.evaluate("window.__e2eAdjustCleanup(); true")
   console.log('✓ AI 调整建议复制、确认与云序助手同步')
 
   const goalCheck = await client.evaluate(`
@@ -895,6 +933,7 @@ async function main() {
     "document.querySelector('#sync-state')?.innerText || ''",
   )
   assert(offlineState.includes('离线'), '断网状态没有显示')
+  await captureScreenshot('05-离线恢复.png')
   await client.send('Network.emulateNetworkConditions', {
     offline: false,
     latency: 0,

@@ -9,5 +9,6 @@ node_modules/
 *.log
 .DS_Store
 cloudflared.exe
+output/backups/
 tmp/
 __pycache__/
