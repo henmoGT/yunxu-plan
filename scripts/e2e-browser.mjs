@@ -338,6 +338,41 @@ async function main() {
   assert(toastCheck.visible && toastCheck.top < toastCheck.half, 'toast 没有显示在顶部')
   console.log('✓ 顶部 toast 与移动端布局')
 
+  const themeCheck = await client.evaluate(`
+    (() => {
+      const sample = theme => {
+        S.theme = theme;
+        applyAccent();
+        const card = document.querySelector('.card');
+        return {
+          body: getComputedStyle(document.body).backgroundColor,
+          card: getComputedStyle(card).backgroundColor,
+          text: getComputedStyle(document.body).color
+        };
+      };
+      const soft = sample('soft');
+      const light = sample('light');
+      const dark = sample('dark');
+      S.theme = 'soft';
+      applyAccent();
+      return { soft, light, dark };
+    })()
+  `)
+  assert(
+    new Set([
+      themeCheck.soft.body,
+      themeCheck.light.body,
+      themeCheck.dark.body,
+    ]).size === 3 &&
+      new Set([
+        themeCheck.soft.card,
+        themeCheck.light.card,
+        themeCheck.dark.card,
+      ]).size === 3,
+    '主题没有改变页面背景和卡片颜色',
+  )
+  console.log('✓ 护眼、浅色与深色主题背景')
+
   const exportCheck = await client.evaluate(`
     (() => {
       const originalCreate = URL.createObjectURL;
