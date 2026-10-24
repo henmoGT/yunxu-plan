@@ -477,6 +477,65 @@ async function main() {
   assert(exportCheck, '用户数据导出失败')
   console.log('✓ 用户数据导出')
 
+  const dataHubCheck = await client.evaluate(`
+    (() => {
+      go('me');
+      const hub = document.querySelector('.data-hub');
+      const text = hub?.innerText || '';
+      const headings = [...document.querySelectorAll('#main h2')].map(node => node.innerText);
+      const result = {
+        merged: Boolean(hub),
+        importExport: text.includes('导出全部') && text.includes('导入 JSON'),
+        clear: text.includes('清空数据'),
+        duplicateManagement: headings.includes('数据管理')
+      };
+      go('home');
+      return result;
+    })()
+  `)
+  assert(
+    dataHubCheck.merged &&
+      !dataHubCheck.importExport &&
+      !dataHubCheck.clear &&
+      !dataHubCheck.duplicateManagement,
+    `数据与备份区域检查失败：${JSON.stringify(dataHubCheck)}`,
+  )
+  await client.evaluate(`
+    (() => {
+      go('me');
+      document.querySelector('.data-hub').open = true;
+      return true;
+    })()
+  `)
+  const dataHubOpenText = await client.evaluate(
+    "document.querySelector('.data-hub')?.innerText || ''",
+  )
+  assert(
+    dataHubOpenText.includes('导出全部') &&
+      dataHubOpenText.includes('导入 JSON') &&
+      dataHubOpenText.includes('清空数据') &&
+      !dataHubOpenText.includes('数据管理'),
+    '数据与备份合并区域内容不完整',
+  )
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    deviceScaleFactor: 1,
+    mobile: true,
+  })
+  const dataHubMobileFloor = await client.evaluate(
+    "document.documentElement.scrollWidth <= innerWidth + 1 && document.body.scrollWidth <= innerWidth + 1",
+  )
+  assert(dataHubMobileFloor, '320px 宽度下数据与备份区域出现横向溢出')
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  })
+  await client.evaluate("closeSheet(); go('home'); true")
+  console.log('✓ 我的页数据与备份合并')
+
   const timeCheck = await client.evaluate(
     "fmtServerTime('2026-10-23 15:20:00')",
   )
@@ -526,6 +585,47 @@ async function main() {
     '首页快捷记录失败',
   )
   console.log('✓ 首页习惯、灵感与复盘')
+
+  const adjustActions = await client.evaluate(`
+    (async () => {
+      const originalApi = api;
+      const originalSpend = spend;
+      const originalPoints = S.pts;
+      const originalAiLength = AIM.length;
+      S.pts = 20;
+      api = async () => ({
+        summary: '本周安排偏满，需要减少并行任务。',
+        changes: [{ title: '减少晚间任务', detail: '每天保留一个核心任务。' }],
+        suggestions: ['优先完成高优先级任务']
+      });
+      spend = () => true;
+      planSheet('adjust');
+      await runAdjust();
+      const result = {
+        actions: document.querySelector('#adj-actions')?.innerText || '',
+        toast: document.querySelector('#toast')?.innerText || '',
+        synced: (AIM[AIM.length - 1]?.t || '').includes('本周安排偏满'),
+        generateReplaced: !document.querySelector('#adj-run')
+      };
+      closeSheet();
+      api = originalApi;
+      spend = originalSpend;
+      S.pts = originalPoints;
+      AIM.length = originalAiLength;
+      go('home');
+      return result;
+    })()
+  `)
+  assert(
+    adjustActions.actions.includes('复制建议') &&
+      adjustActions.actions.includes('知道了') &&
+      adjustActions.actions.includes('查看云序助手记录') &&
+      adjustActions.toast.includes('已同步到云序助手聊天记录') &&
+      adjustActions.synced &&
+      adjustActions.generateReplaced,
+    `AI 计划调整后续动作失败：${JSON.stringify(adjustActions)}`,
+  )
+  console.log('✓ AI 调整建议复制、确认与云序助手同步')
 
   const goalCheck = await client.evaluate(`
     (() => {

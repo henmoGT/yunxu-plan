@@ -70,6 +70,7 @@ nav .plus{background:var(--pri);color:var(--on-pri);width:58px;height:58px;borde
 .quick-record>summary{list-style:none;display:flex;align-items:center;gap:8px}
 .quick-record>summary::-webkit-details-marker{display:none}
 .quick-record>summary .quick-hint::after{content:'展开'}.quick-record[open]>summary .quick-hint::after{content:'收起'}
+.data-hub>summary{list-style:none}.data-hub>summary::-webkit-details-marker{display:none}.data-hub>summary::after{content:'+';font-size:18px;color:var(--mut)}.data-hub[open]>summary::after{content:'-'}
 .sw{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:1px solid var(--line)}
 summary{cursor:pointer;font-weight:600;padding:4px 0}
 .skip-link{position:fixed;left:12px;top:-60px;z-index:100;background:var(--card);color:var(--ink);padding:10px 14px;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-lg);text-decoration:none}
@@ -260,7 +261,7 @@ function vMe(){
  <div class="row"><h2 class="sp">💭 灵感速记</h2><button class="btn sm ghost" onclick="notesSheet()">查看全部</button><button class="btn sm ghost" onclick="noteSheet()">记一条</button></div>
  <div class="card">${S.notes.map(n=>`<div class="task" onclick="viewNote('${n.id}')" style="cursor:pointer"><div class="sp"><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;word-break:break-word">${esc(n.text)}</div><div class="mut">${n.d}</div></div><button class="x" onclick="event.stopPropagation();delNote('${n.id}')">🗑</button></div>`).join('')||'<div class="empty">还没有灵感</div>'}</div>
   <h2>个性化</h2><div class="card"><label>问候名字</label><input value="${esc(S.greet)}" oninput="S.greet=this.value;save()"><label>显示模式</label><div class="seg">${[['soft','护眼'],['light','浅色'],['dark','深色']].map(a=>`<button class="${(S.theme||'soft')===a[0]?'on':''}" onclick="S.theme='${a[0]}';save();applyAccent();render()">${a[1]}</button>`).join('')}</div><div class="mut">护眼：低亮度米绿纸感；浅色：白色卡片和清爽背景；深色：深绿背景、低亮度阅读。</div><label>主题色</label><div class="dots">${[['apple','#2fb58a'],['pink','#ec6d98'],['warm','#f09a43'],['night','#2a7f86']].map(a=>`<i class="${S.accent===a[0]?'on':''}" style="background:${a[1]}" onclick="S.accent='${a[0]}';save();render()"></i>`).join('')}</div></div>
-  <div class="card"><b>数据导入与导出</b><div class="mut" style="margin:4px 0 10px">导出 JSON 备份，或导入已有本地数据；导入可选择合并或覆盖，积分始终以服务端为准。</div><div class="row" style="flex-wrap:wrap"><button class="btn ghost sm" onclick="exportUserData('all')">导出全部</button><button class="btn ghost sm" onclick="exportUserData('tasks')">任务与目标</button><button class="btn ghost sm" onclick="exportUserData('review')">复盘与习惯</button><button class="btn ghost sm" onclick="exportUserData('points')">积分明细</button><button class="btn sm" onclick="$('#import-file').click()">导入 JSON</button></div><input id="import-file" type="file" accept="application/json,.json" style="display:none" onchange="readImportFile(this)"></div>${shopDetails()}<div class="card"><details><summary>数据管理</summary><button class="btn ghost sm" onclick="clearData()">清空数据</button></details><div class="mut" style="margin-top:8px">账号、积分和全部计划/成长数据由服务端保存，换设备登录后一致。AI 助手、数据解读、计划调整由服务端 AI 提供。</div></div>`}
+  <details class="card data-hub"><summary class="row"><b class="sp">数据与备份</b><span class="mut">导入 · 导出 · 清空</span></summary><div class="mut" style="margin:10px 0">数据备份只作用于当前账号。导入支持合并或覆盖业务数据，积分和账号凭据不会从文件导入。</div><div class="row" style="flex-wrap:wrap"><button class="btn ghost sm" onclick="exportUserData('all')">导出全部</button><button class="btn ghost sm" onclick="exportUserData('tasks')">任务与目标</button><button class="btn ghost sm" onclick="exportUserData('review')">复盘与习惯</button><button class="btn ghost sm" onclick="exportUserData('points')">积分明细</button><button class="btn sm" onclick="$('#import-file').click()">导入 JSON</button><input id="import-file" type="file" accept="application/json,.json" style="display:none" onchange="readImportFile(this)"></div><div style="height:1px;background:var(--line);margin:14px 0"></div><div class="row"><div class="sp"><b>清空当前账号数据</b><div class="mut">删除任务、目标、复盘、习惯、灵感和扩展模块，账号与积分流水保留。</div></div><button class="btn ghost sm" style="color:var(--warn)" onclick="clearData()">清空数据</button></div><div class="mut" style="margin-top:10px">账号、积分和计划数据由服务端保存，换设备登录后一致；AI 请求由后端中转，不向前端暴露密钥。</div></details>${shopDetails()}`}
 function exportUserData(kind='all'){
   const base={app:'云序计划',version:'0.1.0',username:ME,exportedAt:new Date().toISOString()};
   const payload=kind==='tasks'?{...base,tasks:S.tasks,goals:S.goals}:kind==='review'?{...base,review:S.review,habits:S.habits}:kind==='points'?{...base,points:S.pts,pointLogs:S.ptlog}:{...base,points:S.pts,pointLogs:S.ptlog,tasks:S.tasks,goals:S.goals,review:S.review,habits:S.habits,notes:S.notes,health:S.health,wardrobe:S.wardrobe,knowledge:S.knowledge};
@@ -324,10 +325,37 @@ function genDraft(){
  drawDraft()}
 function drawDraft(){$('#a-out').innerHTML=`<h2>计划草案（${draft.length} 项，可编辑）</h2>`+draft.map(x=>`<div class="card"><div class="row"><input value="${esc(x.title)}" oninput="draft.find(y=>y.id==='${x.id}').title=this.value"><button class="x" onclick="draft=draft.filter(y=>y.id!=='${x.id}');drawDraft()">✕</button></div><div class="mut">${dlabel(x.date)} ${x.s}-${x.e}<br>理由：${x.why}</div></div>`).join('')+`<button class="btn" style="width:100%" onclick="confirmDraft()">确认并写入日程</button>`}
 function confirmDraft(){const ok=draft.filter(x=>x.title.trim());if(!ok.length)return toast('草案为空');ok.forEach(x=>{x.title=x.title.trim();delete x.why;S.tasks.push(x)});save();draft=[];closeSheet();go('plan');toast('已写入 '+ok.length+' 项')}
-function adjustForm(){return `<div class="mut">AI 会读取你的长期目标、未来 7 天计划和最近 7 天完成情况，给出调整建议（只分析，不会自动改你的计划）。</div><div class="mut">每次调整消耗 2 积分。</div><div id="adj-out"></div><button class="btn" style="width:100%;margin-top:14px" onclick="runAdjust()">生成调整建议</button>`}
+function adjustForm(){return `<div class="mut">AI 会读取你的长期目标、未来 7 天计划和最近 7 天完成情况，给出调整建议（只分析，不会自动改你的计划）。</div><div class="mut">每次调整消耗 2 积分。</div><div id="adj-out"></div><div id="adj-actions"><button id="adj-run" class="btn" style="width:100%;margin-top:14px" onclick="runAdjust()">生成调整建议</button></div>`}
 function adjustSheet(){openSheet(adjustForm())}
 function planSheet(tab){tab=tab||'create';const seg=`<div class="seg"><button class="${tab==='create'?'on':''}" onclick="planSheet('create')">制定计划</button><button class="${tab==='adjust'?'on':''}" onclick="planSheet('adjust')">调整计划</button></div>`;openSheet(`<h2 style="margin-top:0">AI 计划助手</h2>`+seg+(tab==='adjust'?adjustForm():aiForm()))}
- async function runAdjust(){const o=$('#adj-out');if(S.pts<2){o.innerHTML='<div class="warn">积分不足：AI 计划调整需要 2 积分。</div>';return}o.innerHTML='<div class="mut">分析中…</div>';const goals=S.goals.map(g=>({name:g.name,due:g.due,progress:goalProgress(g)}));const plan=[0,1,2,3,4,5,6].flatMap(i=>dayTasks(addDays(TODAY,i)).map(t=>({date:t.date,start:t.s,end:t.e,title:t.title,done:t.done})));const days=[];for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),L=S.tasks.filter(t=>t.date===d);days.push({date:d,total:L.length,done:L.filter(t=>t.done).length})}try{const r=await api('/api/ai/adjust',{method:'POST',body:JSON.stringify({input:{goals,next7days:plan,last7days:days}})});spend(2,'AI 计划调整');const aimText='【计划调整】'+(r.summary||'')+((r.changes||[]).length?'\n'+r.changes.map(c=>'· '+c.title+'：'+c.detail).join('\n'):'')+((r.suggestions||[]).length?'\n建议：'+r.suggestions.join('；'):'');AIM.push({r:'ai',t:aimText.slice(0,600)});if($('#aip').style.display==='flex')drawAI();o.innerHTML=`<div class="card soft" style="margin-top:10px"><b>总体判断</b><div style="margin-top:6px">${esc(r.summary||'')}</div></div>`+((r.changes||[]).map(c=>`<div class="card" style="margin-top:8px"><b>${esc(c.title||'')}</b><div class="mut" style="margin-top:4px">${esc(c.detail||'')}</div></div>`).join(''))+((r.suggestions||[]).length?`<div class="card" style="margin-top:8px"><b>建议</b><div class="mut">${(r.suggestions||[]).map(esc).join('；')}</div></div>`:'')}catch(e){o.innerHTML='<div class="warn">'+(e&&e.message?e.message:'AI 暂时不可用，请稍后再试')+'</div>'}}
+let LAST_ADJUST_TEXT='';
+async function runAdjust(){
+ const o=$('#adj-out'),run=$('#adj-run');
+ if(S.pts<2){o.innerHTML='<div class="warn">积分不足：AI 计划调整需要 2 积分。</div>';return}
+ if(run){run.disabled=true;run.textContent='正在生成…'}
+ o.innerHTML='<div class="mut">分析中…</div>';
+ const goals=S.goals.map(g=>({name:g.name,due:g.due,progress:goalProgress(g)}));
+ const plan=[0,1,2,3,4,5,6].flatMap(i=>dayTasks(addDays(TODAY,i)).map(t=>({date:t.date,start:t.s,end:t.e,title:t.title,done:t.done})));
+ const days=[];for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),L=S.tasks.filter(t=>t.date===d);days.push({date:d,total:L.length,done:L.filter(t=>t.done).length})}
+ try{
+  const r=await api('/api/ai/adjust',{method:'POST',body:JSON.stringify({input:{goals,next7days:plan,last7days:days}})});
+  spend(2,'AI 计划调整');
+  LAST_ADJUST_TEXT='【计划调整】'+(r.summary||'')+((r.changes||[]).length?'\n'+r.changes.map(c=>'· '+c.title+'：'+c.detail).join('\n'):'')+((r.suggestions||[]).length?'\n建议：'+r.suggestions.join('；'):'');
+  AIM.push({r:'ai',t:LAST_ADJUST_TEXT.slice(0,600)});
+  if($('#aip').style.display==='flex')drawAI();
+  o.innerHTML=`<div class="card soft" style="margin-top:10px"><b>总体判断</b><div style="margin-top:6px">${esc(r.summary||'')}</div></div>`+((r.changes||[]).map(c=>`<div class="card" style="margin-top:8px"><b>${esc(c.title||'')}</b><div class="mut" style="margin-top:4px">${esc(c.detail||'')}</div></div>`).join(''))+((r.suggestions||[]).length?`<div class="card" style="margin-top:8px"><b>建议</b><div class="mut">${(r.suggestions||[]).map(esc).join('；')}</div></div>`:'');
+  if(run)run.style.display='none';
+  const actions=$('#adj-actions');
+  if(actions)actions.innerHTML=`<div class="row" style="margin-top:10px"><button class="btn ghost sp" onclick="copyAdjustSuggestions()">复制建议</button><button class="btn sp" onclick="acknowledgeAdjust()">知道了</button></div><button class="btn ghost" style="width:100%;margin-top:8px" onclick="openAdjustInAssistant()">查看云序助手记录</button><div class="mut" style="margin-top:8px;text-align:center">✓ 已同步到云序助手聊天记录</div>`;
+  toast('已同步到云序助手聊天记录');
+ }catch(e){
+  o.innerHTML='<div class="warn">'+(e&&e.message?e.message:'AI 暂时不可用，请稍后再试')+'</div>';
+  if(run){run.disabled=false;run.textContent='重新生成调整建议'}
+ }
+}
+function copyAdjustSuggestions(){copyText(LAST_ADJUST_TEXT,'已复制调整建议')}
+function acknowledgeAdjust(){closeSheet();toast('调整建议已保留在云序助手')}
+function openAdjustInAssistant(){closeSheet();const panel=$('#aip');panel.style.display='flex';drawAI()}
 /* ---- 数据可视化 ---- */
 const PAL=['#2fb58a','#ec6d98','#f09a43','#5b8def','#a27be8'];
 function vizCards(){const done=S.tasks.filter(t=>t.done);if(done.length<3)return '';
@@ -602,7 +630,19 @@ function kEn(){const s=K_SENT[kIdx(K_SENT)],w=K_WORD[kIdx(K_WORD)],r=K_READ[kIdx
 function kDone(){if(S.knowledge.doneDate===TODAY)return;S.knowledge.doneDate=TODAY;addPts(1,'英文学习');save();knowledgeSheet('en');toast('今日学习完成 +1 积分')}
 function kVis(){const v=K_VIS[kIdx(K_VIS)],pal=K_PAL[kIdx(K_PAL)];
  return `<div class="card soft"><div class="mut">今日灵感 · ${esc(v.t)}</div><b>${esc(v.name)}</b><div class="mut">${esc(v.note)}</div></div><div class="card"><b>配色灵感</b><div class="row" style="margin-top:8px">${pal.map(c=>`<span style="display:inline-block;width:48px;height:48px;border-radius:12px;background:${c}"></span>`).join('')}</div><div class="mut" style="margin-top:8px">色值：${pal.join(' / ')}</div><button class="btn sm" style="margin-top:8px" onclick="copyPal('${pal.join(',')}')">复制色值</button></div><div class="card"><b>六大分类</b><div class="mut">配色 · 构图 · 设计素材 · 画面参考 · 字体排版 · 其他灵感</div></div>`}
-function copyPal(v){const t=v.split(',').join(' ');if(navigator.clipboard)navigator.clipboard.writeText(t);toast('已复制色值')}
+async function copyText(value,success='已复制'){
+ const text=String(value||'');if(!text)return toast('没有可复制的内容');
+ try{
+  if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(text);
+  else throw new Error('clipboard unavailable');
+  toast(success)
+ }catch(e){
+  const area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');area.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(area);area.select();
+  let copied=false;try{copied=document.execCommand('copy')}catch(error){}
+  area.remove();toast(copied?success:'复制失败，请长按选择文字')
+ }
+}
+function copyPal(v){copyText(v.split(',').join(' '),'已复制色值')}
 function bookTags(book){const tags=Array.isArray(book.tags)?book.tags:String(book.tags||'').split(/[,，、]/);return [...new Set(tags.map(x=>String(x).trim()).filter(Boolean))]}
 function kRead(){
   const all=S.knowledge.books||[],done=S.knowledge.readDate===TODAY;
