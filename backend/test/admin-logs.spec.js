@@ -4,6 +4,7 @@ import worker from "../src";
 
 const ADMIN_TOKEN = "f".repeat(64);
 const USER_TOKEN = "g".repeat(64);
+let auditUserId;
 
 async function call(path, { method = "GET", token, body } = {}) {
   const headers = {};
@@ -52,6 +53,17 @@ beforeAll(async () => {
       )`,
     ),
     env.yunxu_db.prepare(
+      `CREATE TABLE IF NOT EXISTS workspaces (
+        user_id INTEGER PRIMARY KEY,
+        rev INTEGER NOT NULL DEFAULT 0,
+        tasks_json TEXT NOT NULL DEFAULT '[]',
+        goals_json TEXT NOT NULL DEFAULT '[]',
+        review_json TEXT NOT NULL DEFAULT '{}',
+        data_json TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+    ),
+    env.yunxu_db.prepare(
       `CREATE TABLE IF NOT EXISTS ai_config (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         api_key TEXT NOT NULL DEFAULT '',
@@ -81,6 +93,7 @@ beforeAll(async () => {
   for (const user of existing.results) {
     await env.yunxu_db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
     await env.yunxu_db.prepare("DELETE FROM point_logs WHERE user_id = ?").bind(user.id).run();
+    await env.yunxu_db.prepare("DELETE FROM workspaces WHERE user_id = ?").bind(user.id).run();
     await env.yunxu_db.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();
   }
 
@@ -96,6 +109,14 @@ beforeAll(async () => {
   const user = await env.yunxu_db
     .prepare("SELECT id FROM users WHERE username='audit_user'")
     .first();
+  auditUserId = user.id;
+  await env.yunxu_db
+    .prepare(
+      `INSERT INTO workspaces (user_id, rev, tasks_json, goals_json, review_json, data_json)
+       VALUES (?, 1, '[]', '[]', '{}', '{}')`,
+    )
+    .bind(user.id)
+    .run();
   await env.yunxu_db
     .prepare("INSERT INTO sessions (user_id, token) VALUES (?,?)")
     .bind(admin.id, ADMIN_TOKEN)
@@ -164,6 +185,11 @@ describe("administrator audit logs", () => {
       token: ADMIN_TOKEN,
     });
     expect(remove.status).toBe(200);
+    const workspace = await env.yunxu_db
+      .prepare("SELECT COUNT(*) AS count FROM workspaces WHERE user_id = ?")
+      .bind(auditUserId)
+      .first();
+    expect(workspace.count).toBe(0);
 
     const logs = await call("/api/admin/logs", { token: ADMIN_TOKEN });
     expect(logs.status).toBe(200);
@@ -178,5 +204,50 @@ describe("administrator audit logs", () => {
       ]),
     );
     expect(JSON.stringify(data.logs)).not.toContain("sk-audit-key");
+  });
+
+  it("deletes a newly registered user after a workspace is created", async () => {
+    const registered = await call("/api/register", {
+      method: "POST",
+      body: {
+        username: "del_user_1",
+        password: "DeletePass-1234",
+      },
+    });
+    expect(registered.status).toBe(201);
+    const account = await registered.json();
+
+    const workspace = await call("/api/workspace", {
+      method: "PUT",
+      token: account.token,
+      body: {
+        baseRev: 0,
+        tasks: [],
+        goals: [],
+        review: {},
+        data: {},
+      },
+    });
+    expect(workspace.status).toBe(200);
+
+    const removed = await call("/api/admin/users/del_user_1", {
+      method: "DELETE",
+      token: ADMIN_TOKEN,
+    });
+    expect(removed.status).toBe(200);
+
+    const session = await call("/api/me", { token: account.token });
+    expect(session.status).toBe(401);
+
+    const remaining = await env.yunxu_db
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM users WHERE username = 'del_user_1') AS users,
+           (SELECT COUNT(*) FROM workspaces WHERE user_id = ?) AS workspaces`,
+      )
+      .bind(account.user.id)
+      .first();
+    expect(remaining.users).toBe(0);
+    expect(remaining.workspaces).toBe(0);
   });
 });

@@ -1,5 +1,4 @@
 import {
-  deleteUser as deleteUserBase,
   grantPoints as grantPointsBase,
   listUsers as listUsersBase,
   setUserDisabled as setUserDisabledBase,
@@ -54,17 +53,33 @@ export async function setUserDisabled(env, admin, username, disabled) {
 }
 
 export async function deleteUser(env, admin, username) {
-  const result = await deleteUserBase(env, username);
-  if (result.success) {
-    await recordAdminAction(
-      env,
-      admin,
-      "delete_user",
-      username,
-      "删除用户及其积分流水",
-    );
+  const name = String(username || "").trim();
+  const target = await env.yunxu_db
+    .prepare("SELECT id, role FROM users WHERE username = ?")
+    .bind(name)
+    .first();
+  if (!target) {
+    return { success: false, message: "用户不存在", status: 404 };
   }
-  return result;
+  if (target.role === "admin") {
+    return { success: false, message: "不能删除管理员账号", status: 400 };
+  }
+
+  await env.yunxu_db.batch([
+    env.yunxu_db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id),
+    env.yunxu_db.prepare("DELETE FROM point_logs WHERE user_id = ?").bind(target.id),
+    env.yunxu_db.prepare("DELETE FROM workspaces WHERE user_id = ?").bind(target.id),
+    env.yunxu_db.prepare("DELETE FROM users WHERE id = ?").bind(target.id),
+  ]);
+
+  await recordAdminAction(
+    env,
+    admin,
+    "delete_user",
+    name,
+    "删除用户、积分流水和工作区数据",
+  );
+  return { success: true, username: name };
 }
 
 export async function listAdminPointLogs(env, limit = 100) {
