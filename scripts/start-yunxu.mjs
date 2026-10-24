@@ -8,19 +8,32 @@ import { fileURLToPath } from 'node:url'
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const root = resolve(scriptDir, '..')
 const backend = resolve(root, 'backend')
-const wranglerBin = resolve(backend, 'node_modules', 'wrangler', 'bin', 'wrangler.js')
+const installedWranglerBin = resolve(
+  backend,
+  'node_modules',
+  'wrangler',
+  'bin',
+  'wrangler.js',
+)
+const wranglerBin = process.env.YUNXU_WRANGLER_BIN
+  ? resolve(process.env.YUNXU_WRANGLER_BIN)
+  : installedWranglerBin
 const port = 8787
 const mode = process.argv[2] === '--public' ? 'public' : 'lan'
 const host = mode === 'lan' ? '0.0.0.0' : '127.0.0.1'
 const preflightOnly = process.argv.includes('--preflight')
+const skipFirewall = process.argv.includes('--skip-firewall')
+const noOpen = process.argv.includes('--no-open')
 
 let wrangler = null
 let tunnel = null
 let stopping = false
-let exited = false
 let publicUrl = ''
 let tunnelReconnectTimer = null
 let proxyWarningShown = false
+let serverReady = false
+let serverRestarts = 0
+let serverStableTimer = null
 
 function isPortOpen() {
   return new Promise((resolvePort) => {
@@ -97,6 +110,7 @@ function stop(code = 0) {
   if (stopping) return
   stopping = true
   clearTimeout(tunnelReconnectTimer)
+  clearTimeout(serverStableTimer)
   killTree(tunnel)
   killTree(wrangler)
   process.exit(code)
@@ -111,6 +125,7 @@ function scheduleTunnelReconnect() {
 }
 
 function openBrowser(url) {
+  if (noOpen) return
   try {
     spawn('cmd.exe', ['/c', 'start', '', url], {
       detached: true,
@@ -185,7 +200,7 @@ function readLocalDatabaseStatus() {
   const result = spawnSync(
     process.execPath,
     [
-      wranglerBin,
+      installedWranglerBin,
       'd1',
       'execute',
       'yunxu-db',
@@ -575,9 +590,9 @@ async function ensurePortAvailable() {
   return false
 }
 
-async function waitReady() {
+async function waitReady(proc, hasExited) {
   for (let attempt = 0; attempt < 60; attempt++) {
-    if (exited) return false
+    if (stopping || hasExited()) return false
 
     try {
       const response = await fetch(`http://127.0.0.1:${port}/api/status`)
@@ -593,7 +608,8 @@ async function waitReady() {
 }
 
 function startWrangler() {
-  wrangler = spawn(
+  serverReady = false
+  const proc = spawn(
     process.execPath,
     [
       wranglerBin,
@@ -611,20 +627,71 @@ function startWrangler() {
       windowsHide: true,
     },
   )
+  wrangler = proc
+  let settleExit
+  let settled = false
+  const exitPromise = new Promise((resolveExit) => {
+    settleExit = resolveExit
+  })
 
-  wrangler.stdout.on('data', (data) => process.stdout.write(data))
-  wrangler.stderr.on('data', (data) => process.stderr.write(data))
-  wrangler.on('error', (error) => {
+  proc.stdout.on('data', (data) => process.stdout.write(data))
+  proc.stderr.on('data', (data) => process.stderr.write(data))
+  proc.on('error', (error) => {
     console.error('启动 Wrangler 失败:', error.message)
-    stop(1)
+    settled = true
+    settleExit(null)
   })
-  wrangler.on('exit', (code) => {
-    exited = true
-    if (!stopping) {
-      console.error('Wrangler 已退出，退出代码:', code)
-      stop(code || 1)
+  proc.on('exit', (code) => {
+    serverReady = false
+    settled = true
+    settleExit(code)
+  })
+  return { proc, exitPromise, hasExited: () => settled }
+}
+
+async function superviseServer(onFirstReady) {
+  let announcedReady = false
+
+  while (!stopping) {
+    const { proc, exitPromise, hasExited } = startWrangler()
+    const ready = await waitReady(proc, hasExited)
+
+    if (stopping) return
+    if (ready) {
+      serverReady = true
+      if (!announcedReady) {
+        announcedReady = true
+        onFirstReady()
+      }
+      clearTimeout(serverStableTimer)
+      serverStableTimer = setTimeout(() => {
+        serverRestarts = 0
+      }, 60000)
+    } else {
+      if (!hasExited()) {
+        console.error('本地服务未能在 30 秒内就绪，正在结束本次启动。')
+        killTree(proc)
+      }
     }
-  })
+
+    const code = await exitPromise
+    serverReady = false
+    if (stopping) return
+
+    serverRestarts += 1
+    if (serverRestarts > 3) {
+      console.error('本地服务连续启动失败，已达到 3 次自动重启上限。')
+      stop(code || 1)
+      return
+    }
+
+    const wait = Math.min(15000, 2000 * 2 ** (serverRestarts - 1))
+    console.error(
+      `Wrangler 已退出（代码 ${code ?? '未知'}），将在 ${Math.round(wait / 1000)} 秒后重启 ` +
+        `（第 ${serverRestarts}/3 次）。`,
+    )
+    await new Promise((resolveWait) => setTimeout(resolveWait, wait))
+  }
 }
 
 function findCloudflared() {
@@ -747,7 +814,7 @@ async function main() {
     return
   }
 
-  if (mode === 'lan' && (await needsFirewallSetup())) {
+  if (mode === 'lan' && !skipFirewall && (await needsFirewallSetup())) {
     const configured = await configureFirewall()
     if (!configured) {
       console.warn('防火墙配置未完成，电脑浏览器仍可使用，但手机局域网访问可能失败。')
@@ -765,13 +832,15 @@ async function main() {
   }
 
   console.log('正在启动云序计划...')
-  startWrangler()
-
-  if (!(await waitReady())) {
-    if (!exited) console.error('本地服务未能在预期时间内启动。')
+  let resolveFirstReady
+  const firstReady = new Promise((resolveReady) => {
+    resolveFirstReady = resolveReady
+  })
+  superviseServer(() => resolveFirstReady(true)).catch((error) => {
+    console.error('本地服务监督器异常退出:', error)
     stop(1)
-    return
-  }
+  })
+  await firstReady
 
   if (mode === 'public') {
     startTunnel()

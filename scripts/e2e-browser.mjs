@@ -340,22 +340,68 @@ async function main() {
 
   const themeCheck = await client.evaluate(`
     (() => {
+      const rgb = value => {
+        if (value.startsWith('#')) {
+          const hex = value.slice(1);
+          return [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
+        }
+        return value.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number);
+      };
+      const luminance = value => {
+        const channels = rgb(value).map(channel => {
+          const v = channel / 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      };
+      const contrast = (left, right) => {
+        const a = luminance(left), b = luminance(right);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      };
+      const originalAccent = S.accent || 'apple';
       const sample = theme => {
         S.theme = theme;
         applyAccent();
         const card = document.querySelector('.card');
+        const rootStyle = getComputedStyle(document.documentElement);
+        const cardColor = rootStyle.getPropertyValue('--card').trim();
+        const bodyColor = rootStyle.getPropertyValue('--bg').trim();
+        const textColor = rootStyle.getPropertyValue('--ink').trim();
         return {
-          body: getComputedStyle(document.body).backgroundColor,
-          card: getComputedStyle(card).backgroundColor,
-          text: getComputedStyle(document.body).color
+          body: bodyColor,
+          card: cardColor,
+          text: textColor,
+          heading: getComputedStyle(document.querySelector('h1')).color,
+          bodyContrast: contrast(textColor, bodyColor),
+          cardContrast: contrast(textColor, cardColor)
         };
       };
       const soft = sample('soft');
       const light = sample('light');
       const dark = sample('dark');
+      const accentChecks = [];
+      for (const theme of ['soft', 'light', 'dark']) {
+        for (const accent of ['apple', 'pink', 'warm', 'night']) {
+          S.theme = theme;
+          S.accent = accent;
+          applyAccent();
+          const style = getComputedStyle(document.documentElement);
+          const primary = style.getPropertyValue('--pri').trim();
+          const onPrimary = style.getPropertyValue('--on-pri').trim();
+          const primaryInk = style.getPropertyValue('--pri-ink').trim();
+          const card = style.getPropertyValue('--card').trim();
+          accentChecks.push({
+            theme,
+            accent,
+            buttonContrast: contrast(onPrimary, primary),
+            accentContrast: contrast(primaryInk, card)
+          });
+        }
+      }
       S.theme = 'soft';
+      S.accent = originalAccent;
       applyAccent();
-      return { soft, light, dark };
+      return { soft, light, dark, accentChecks };
     })()
   `)
   assert(
@@ -368,10 +414,49 @@ async function main() {
         themeCheck.soft.card,
         themeCheck.light.card,
         themeCheck.dark.card,
-      ]).size === 3,
+      ]).size === 3 &&
+      new Set([
+        themeCheck.soft.heading,
+        themeCheck.light.heading,
+        themeCheck.dark.heading,
+      ]).size === 3 &&
+      [themeCheck.soft, themeCheck.light, themeCheck.dark].every(
+        theme => theme.bodyContrast >= 4.5 && theme.cardContrast >= 4.5,
+      ),
     '主题没有改变页面背景和卡片颜色',
   )
+  assert(
+    themeCheck.accentChecks.every(
+      (check) =>
+        check.buttonContrast >= 4.5 && check.accentContrast >= 4.5,
+    ),
+    `主题强调色对比度不足：${JSON.stringify(
+      themeCheck.accentChecks.filter(
+        (check) =>
+          check.buttonContrast < 4.5 || check.accentContrast < 4.5,
+      ),
+    )}`,
+  )
   console.log('✓ 护眼、浅色与深色主题背景')
+  console.log('✓ 三种主题 × 四种强调色文字对比度')
+
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 720,
+    deviceScaleFactor: 1,
+    mobile: true,
+  })
+  const mobileFloor = await client.evaluate(
+    "document.documentElement.scrollWidth <= innerWidth + 1 && document.body.scrollWidth <= innerWidth + 1",
+  )
+  assert(mobileFloor, '320px 宽度出现横向溢出')
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  })
+  console.log('✓ 320px 移动端无横向溢出')
 
   const exportCheck = await client.evaluate(`
     (() => {
@@ -668,6 +753,57 @@ async function main() {
   )
   assert(conflictStatus.response.status === 409, '版本冲突没有返回 409')
   console.log('✓ 跨设备同步与版本冲突')
+
+  const serviceWorkerReady = await client.evaluate(`
+    (async () => {
+      if (!('serviceWorker' in navigator)) return false;
+      await navigator.serviceWorker.ready;
+      return true;
+    })()
+  `)
+  assert(serviceWorkerReady, '离线缓存 Service Worker 未就绪')
+  const apiCacheExcluded = await client.evaluate(`
+    (async () => {
+      const cacheNames = await caches.keys();
+      for (const cacheName of cacheNames) {
+        const requests = await (await caches.open(cacheName)).keys();
+        if (requests.some(request => new URL(request.url).pathname.startsWith('/api/'))) {
+          return false;
+        }
+      }
+      return true;
+    })()
+  `)
+  assert(apiCacheExcluded, 'API 响应被错误写入离线缓存')
+  await client.send('Network.enable')
+  await client.send('Network.emulateNetworkConditions', {
+    offline: true,
+    latency: 0,
+    downloadThroughput: 0,
+    uploadThroughput: 0,
+  })
+  await client.send('Page.reload', { ignoreCache: false })
+  const offlineLoaded = await waitFor(
+    async () =>
+      (await client.evaluate(
+        "document.readyState === 'complete' && document.querySelector('#main')?.innerText.length > 0",
+      )) === true,
+    15000,
+  )
+  assert(offlineLoaded, '断网重载后应用外壳没有恢复')
+  const offlineState = await client.evaluate(
+    "document.querySelector('#sync-state')?.innerText || ''",
+  )
+  assert(offlineState.includes('离线'), '断网状态没有显示')
+  await client.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  })
+  await client.evaluate("window.dispatchEvent(new Event('online')); true")
+  await delay(600)
+  console.log('✓ 离线外壳与现有会话恢复')
 
   const admin = await client.evaluate(`
     (async () => {

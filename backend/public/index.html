@@ -5,19 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>云序计划</title>
 <style>
-:root{--pri:#2fb58a;--on-pri:#102a22;--pri-ink:#176b52;--bg:#e8eee8;--card:#f4f5eb;--ink:#26382f;--mut:#5c7066;--line:#d7e0d7;--warn:#b94624;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-:root[data-accent=pink]{--pri:#ec6d98;--on-pri:#35101d;--pri-ink:#9e244f}:root[data-accent=warm]{--pri:#f09a43;--on-pri:#3c2207;--pri-ink:#934600}:root[data-accent=night]{--pri:#2a7f86;--on-pri:#fff;--pri-ink:#1a636a}
-:root[data-theme=light]{--bg:#eef8f4;--card:#fff;--ink:#1f3a31;--mut:#60786f;--line:#e0ece6}
-:root[data-theme=soft]{--bg:#e8eee8;--card:#f4f5eb;--ink:#26382f;--mut:#5c7066;--line:#d7e0d7}
-:root[data-theme="dark"]{--bg:#13211c;--card:#1c2e27;--ink:#e6f3ee;--mut:#8aa59b;--line:#2a3f37}
-html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+/* finesse · register=product · A=tinted-sage-paper · B=system-sans+tabular-data · C=app-shell+compact-workbench · D=feedback-only · E=paper-surface · SOUL=6 SPECTACLE=2 DENSITY=7 */
+:root{--pri:#2fb58a;--on-pri:#102a22;--pri-ink:#176b52;--bg:#e8eee8;--card:#f4f5eb;--panel:#eef1e8;--ink:#26382f;--mut:#5c7066;--line:#d2dcd3;--warn:#b94624;--warn-bg:#f4ddd3;--warn-ink:#7d2d12;--shadow:0 8px 28px rgba(28,50,40,.07);--shadow-lg:0 20px 56px rgba(24,43,35,.16);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-accent=pink]{--pri:#ec6d98;--on-pri:#35101d;--pri-ink:#9e244f}:root[data-accent=warm]{--pri:#f09a43;--on-pri:#3c2207;--pri-ink:#934600}:root[data-accent=night]{--pri:#2a7f86;--on-pri:#f8fdfa;--pri-ink:#1a636a}
+:root[data-theme=light]{color-scheme:light;--bg:#eef8f4;--card:#fbfdfb;--panel:#f4f9f6;--ink:#1f3a31;--mut:#60786f;--line:#dce8e2;--warn:#a83e1d;--warn-bg:#f6e1d8;--warn-ink:#7d2d12;--shadow:0 8px 26px rgba(26,55,43,.07);--shadow-lg:0 20px 56px rgba(26,55,43,.14)}
+:root[data-theme=soft]{color-scheme:light;--bg:#e8eee8;--card:#f4f5eb;--panel:#eef1e8;--ink:#26382f;--mut:#5c7066;--line:#d2dcd3;--warn:#b94624;--warn-bg:#f4ddd3;--warn-ink:#7d2d12;--shadow:0 8px 28px rgba(28,50,40,.07);--shadow-lg:0 20px 56px rgba(24,43,35,.16)}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1815;--card:#18231f;--panel:#1d2b25;--ink:#edf5f0;--mut:#a5b9ae;--line:#31453b;--warn:#ffb39d;--warn-bg:#3a211c;--warn-ink:#ffc0ad;--shadow:0 8px 30px rgba(0,12,8,.3);--shadow-lg:0 24px 64px rgba(0,18,12,.5)}
+:root[data-theme="dark"]{--pri-ink:#79dfb9}:root[data-theme="dark"][data-accent=pink]{--pri-ink:#ffb4c9}:root[data-theme="dark"][data-accent=warm]{--pri-ink:#ffc47a}:root[data-theme="dark"][data-accent=night]{--pri-ink:#7fdbdf}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%;overflow-x:clip;scrollbar-color:color-mix(in srgb,var(--mut) 45%,transparent) transparent}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;overscroll-behavior-y:contain}
-#app{max-width:480px;margin:0 auto;min-height:100vh;position:relative;background:linear-gradient(180deg,color-mix(in srgb,var(--pri) 14%,var(--bg)),var(--bg) 260px)}
+body{margin:0;min-height:100dvh;overflow-x:clip;background:var(--bg);color:var(--ink);font:15px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;overscroll-behavior-y:contain}
+#app{max-width:480px;margin:0 auto;min-height:100dvh;position:relative;background:linear-gradient(180deg,color-mix(in srgb,var(--pri) 9%,var(--bg)),var(--bg) 240px)}
 main{padding:18px 16px 110px}
-h1{font-size:21px;margin:4px 0 2px}h2{font-size:16px;margin:18px 0 8px}
+h1,h2,h3,summary{color:var(--ink);overflow-wrap:anywhere;min-width:0}
+h1{font-size:21px;margin:4px 0 2px;text-wrap:balance}h2,h3{text-wrap:balance}h2{font-size:16px;margin:18px 0 8px}
 .mut{color:var(--mut);font-size:13px}
-.card{background:var(--card);border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:0 2px 12px rgba(0,0,0,.04)}
+.card{background:var(--card);border:1px solid color-mix(in srgb,var(--line) 78%,transparent);border-radius:18px;padding:15px;margin-bottom:12px;box-shadow:var(--shadow)}
 .soft{background:color-mix(in srgb,var(--pri) 14%,var(--card))}
 .row{display:flex;align-items:center;gap:10px}.sp{flex:1;min-width:0}
 .btn{border:0;border-radius:999px;padding:10px 18px;background:var(--pri);color:var(--on-pri);font:inherit;font-weight:600;cursor:pointer;min-height:42px;touch-action:manipulation;transition:transform .12s ease,filter .12s ease,opacity .12s ease}
@@ -29,26 +32,27 @@ h1{font-size:21px;margin:4px 0 2px}h2{font-size:16px;margin:18px 0 8px}
 .seg button{flex:1;border:0;background:none;padding:8px;border-radius:999px;font:inherit;color:var(--mut);cursor:pointer}
 .seg button.on{background:var(--pri);color:var(--on-pri);font-weight:600}
 .bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri);border-radius:9px}
-.chk{width:24px;height:24px;border-radius:50%;border:2px solid var(--pri);background:none;color:#fff;flex:none;cursor:pointer;font-size:14px;line-height:1}
+.chk{width:24px;height:24px;border-radius:50%;border:2px solid var(--pri);background:none;color:var(--on-pri);flex:none;cursor:pointer;font-size:14px;line-height:1}
 .chk.on{background:var(--pri)}
 .task{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.task:last-child{border:0}
 .task.done .t{text-decoration:line-through;color:var(--mut)}
 .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--pri) 14%,var(--card));color:var(--pri-ink);margin-right:4px}
-.tag.h{background:#fde4dc;color:var(--warn)}
-.warn{background:#fdebe4;color:#b4472a;border-radius:14px;padding:10px 12px;font-size:13px;margin:8px 0}
+.tag.h{background:var(--warn-bg);color:var(--warn-ink)}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid color-mix(in srgb,var(--warn) 22%,transparent);border-radius:12px;padding:10px 12px;font-size:13px;margin:8px 0}
 .empty{text-align:center;color:var(--mut);padding:26px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tile{background:var(--card);border-radius:20px;padding:14px;border:0;text-align:left;font:inherit;color:var(--ink);cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.04)}
+.tile{background:var(--card);border-radius:18px;padding:15px;border:1px solid color-mix(in srgb,var(--line) 74%,transparent);text-align:left;font:inherit;color:var(--ink);cursor:pointer;box-shadow:var(--shadow)}
 .tile b{display:block;font-size:15px}.tile .ic{font-size:26px}
-input,select,textarea{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 12px;font:inherit}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit}
+input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--mut) 82%,transparent);opacity:1}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .x{border:0;background:none;color:var(--mut);cursor:pointer;font-size:18px;min-width:40px;min-height:40px;border-radius:50%}
-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;justify-content:space-around;align-items:flex-end;background:var(--card);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 18px rgba(0,0,0,.06);border-radius:22px 22px 0 0;z-index:5}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;justify-content:space-around;align-items:flex-end;background:color-mix(in srgb,var(--card) 96%,transparent);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 32px color-mix(in srgb,var(--ink) 12%,transparent);border-radius:22px 22px 0 0;z-index:5;backdrop-filter:blur(16px)}
 nav button{border:0;background:none;color:var(--mut);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:56px;padding:4px;cursor:pointer}
 nav button span{font-size:22px}nav button.on{color:var(--pri-ink);font-weight:700}
 nav .plus{background:var(--pri);color:var(--on-pri);width:58px;height:58px;border-radius:50%;margin-top:-26px;justify-content:center;font-size:30px;box-shadow:0 6px 16px color-mix(in srgb,var(--pri) 50%,transparent);min-width:58px}
-#wrap{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center;z-index:20}
-#sheet{background:var(--bg);width:100%;max-width:480px;max-height:88vh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:26px 26px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+#wrap{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 46%,transparent);display:none;align-items:flex-end;justify-content:center;z-index:20;backdrop-filter:blur(3px)}
+#sheet{background:var(--card);border-top:1px solid var(--line);width:100%;max-width:480px;max-height:88vh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:24px 24px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow-lg)}
 #splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:linear-gradient(160deg,color-mix(in srgb,var(--pri) 22%,var(--bg)),var(--bg))}
 #splash .cloud{font-size:84px;animation:fl 3s ease-in-out infinite}
 @keyframes fl{50%{transform:translateY(-8px)}}
@@ -60,7 +64,7 @@ nav .plus{background:var(--pri);color:var(--on-pri);width:58px;height:58px;borde
 .dots{display:flex;gap:8px;margin:8px 0}.dots i{width:30px;height:30px;border-radius:50%;cursor:pointer;border:3px solid transparent}.dots i.on{border-color:var(--ink)}
 #login{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto;background:var(--bg);text-align:center}
 #fab{position:fixed;right:max(14px,calc(50% - 226px));bottom:104px;width:50px;height:50px;border-radius:50%;border:0;background:var(--card);color:var(--pri-ink);font-size:24px;box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:8;cursor:pointer}
-#aip{position:fixed;right:max(14px,calc(50% - 226px));bottom:164px;width:min(360px,calc(100vw - 28px));height:min(68vh,520px);background:var(--card);border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.25);z-index:9;display:none;flex-direction:column;overflow:hidden}
+#aip{position:fixed;right:max(14px,calc(50% - 226px));bottom:164px;width:min(360px,calc(100vw - 28px));height:min(68vh,520px);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-lg);z-index:9;display:none;flex-direction:column;overflow:hidden}
 .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.heat i{aspect-ratio:1;border-radius:6px;display:block}
 .quick-panel{max-height:260px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:2px}
 .quick-record>summary{list-style:none;display:flex;align-items:center;gap:8px}
@@ -68,6 +72,8 @@ nav .plus{background:var(--pri);color:var(--on-pri);width:58px;height:58px;borde
 .quick-record>summary .quick-hint::after{content:'展开'}.quick-record[open]>summary .quick-hint::after{content:'收起'}
 .sw{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:1px solid var(--line)}
 summary{cursor:pointer;font-weight:600;padding:4px 0}
+.skip-link{position:fixed;left:12px;top:-60px;z-index:100;background:var(--card);color:var(--ink);padding:10px 14px;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-lg);text-decoration:none}
+.skip-link:focus{top:max(10px,env(safe-area-inset-top,0px))}
 :where(button,input,select,textarea,[onclick]):focus-visible{outline:3px solid color-mix(in srgb,var(--pri) 55%,transparent);outline-offset:2px}
 @media (max-width:480px){main{padding-left:14px;padding-right:14px}.card{padding:13px}#sheet{padding-left:14px;padding-right:14px}.seg{overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{min-width:74px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
@@ -83,7 +89,8 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}
 </style>
 </head>
 <body>
-    <div id="app"><div id="sync-state" class="mut" style="text-align:center;font-size:11px;padding:4px;cursor:pointer" onclick="handleSyncClick()"></div><div id="splash"></div><main id="main"></main><nav id="nav"></nav><div id="wrap" onclick="if(event.target===this)closeSheet()"><div id="sheet"></div></div><button id="fab" onclick="toggleAI()" aria-label="AI助手">✨</button><div id="aip"></div><div id="login"></div><div id="toast"></div></div>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <div id="app"><div id="sync-state" class="mut" style="text-align:center;font-size:11px;padding:4px;cursor:pointer" aria-live="polite" onclick="handleSyncClick()"></div><div id="splash"></div><main id="main" tabindex="-1"></main><nav id="nav"></nav><div id="wrap" onclick="if(event.target===this)closeSheet()"><div id="sheet"></div></div><button id="fab" onclick="toggleAI()" aria-label="AI助手">✨</button><div id="aip"></div><div id="login"></div><div id="toast" role="status" aria-live="polite"></div></div>
 <script>
 const LS=(()=>{try{localStorage.setItem('__t','1');if(localStorage.getItem('__t')==='1'){localStorage.removeItem('__t');return localStorage}}catch(e){}const m={};return{mem:true,getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}})();
 const $=s=>document.querySelector(s);let K='yunduo_v1',ROLE=null,ME=null;
@@ -94,10 +101,35 @@ let ADMIN_LOGS=[];
 let ADMIN_POINT_LOGS=[];
 let PENDING_IMPORT=null;
 try{LS.removeItem('yunduo_ai')}catch(e){}
-const api=async(path,opts={})=>{let res;try{res=await fetch(API_BASE+path,{...opts,headers:{'Content-Type':'application/json',...(TOKEN?{Authorization:'Bearer '+TOKEN}:{}),...(opts.headers||{})}})}catch(e){const err=new Error('网络连接失败，请检查本地服务或中转地址是否仍在运行');err.status=0;err.network=true;throw err}let data=null;try{data=await res.json()}catch(e){}if(!res.ok){const err=new Error((data&&(data.message||data.error))||('请求失败 '+res.status));err.status=res.status;err.data=data;throw err}return data};
+async function api(path,opts={}){
+  const method=String(opts.method||'GET').toUpperCase(),attempts=method==='GET'?2:1,timeout=path.startsWith('/api/ai/')?70000:15000;
+  for(let attempt=0;attempt<attempts;attempt++){
+    try{
+      const signal=opts.signal||(typeof AbortSignal.timeout==='function'?AbortSignal.timeout(timeout):undefined);
+      const res=await fetch(API_BASE+path,{...opts,signal,headers:{'Content-Type':'application/json',...(TOKEN?{Authorization:'Bearer '+TOKEN}:{}),...(opts.headers||{})}});
+      let data=null;try{data=await res.json()}catch(e){}
+      if(!res.ok){const error=new Error((data&&(data.message||data.error))||('请求失败 '+res.status));error.status=res.status;error.data=data;throw error}
+      return data;
+    }catch(error){
+      const networkError=!error.status;
+      if(networkError&&attempt+1<attempts){await new Promise(resolve=>setTimeout(resolve,300));continue}
+      if(networkError){const wrapped=new Error(error.name==='TimeoutError'?'请求超时，请检查网络连接':'网络连接失败，请检查本地服务或中转地址是否仍在运行');wrapped.status=0;wrapped.network=true;throw wrapped}
+      throw error;
+    }
+  }
+}
 let S=null;
 
-const saveLocal=()=>{try{LS.setItem(K,JSON.stringify(S))}catch(e){}};
+let STORAGE_WARNING_SHOWN=false,LAST_LOCAL_BACKUP=0;
+const saveLocal=()=>{
+  try{
+    const serialized=JSON.stringify(S),previous=LS.getItem(K),now=Date.now();
+    if(previous&&now-LAST_LOCAL_BACKUP>60000){LS.setItem(K+'_backup',previous);LAST_LOCAL_BACKUP=now}
+    LS.setItem(K,serialized)
+  }catch(e){
+    if(!STORAGE_WARNING_SHOWN){STORAGE_WARNING_SHOWN=true;setTimeout(()=>toastAction('本机存储空间不足，请立即导出数据备份',[{label:'导出',onClick:()=>exportUserData('all')}],10000),0)}
+  }
+};
 const save=()=>{saveLocal();scheduleSync()};
 const uid=()=>Math.random().toString(36).slice(2,9),pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -128,7 +160,7 @@ const toastAction=(m,actions=[],duration=8000)=>{const t=$('#toast');t.innerHTML
 const loadingBlock=(message='正在加载…')=>`<div class="card" role="status" aria-live="polite"><div class="row"><span class="cloud" style="font-size:26px;animation:fl 1.8s ease-in-out infinite">☁️</span><div class="sp"><b>${esc(message)}</b><div class="mut">请稍候，不会覆盖你已有的数据</div></div></div></div>`;
 let SHEET_HISTORY=false;
 let CONFIRM_RESOLVER=null;
-const openSheet=h=>{$('#sheet').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" onclick="closeSheet()">← 返回</button></div>`+h;$('#wrap').style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
+const openSheet=h=>{$('#sheet').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" onclick="closeSheet()">← 返回</button></div>`+h;const wrap=$('#wrap');wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
 const closeSheet=()=>{$('#wrap').style.display='none';if(SHEET_HISTORY){SHEET_HISTORY=false;try{history.back()}catch(e){}}if(CONFIRM_RESOLVER){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;resolve(false)}};
 function confirmSheet(message,label='确认'){
   return new Promise(resolve=>{
@@ -155,18 +187,13 @@ function render(){
 function ring(p){const r=34,c=2*Math.PI*r;return `<svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--pri)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">${Math.round(p*100)}%</text></svg>`}
 function vHome(){
  const L=dayTasks(TODAY),dn=L.filter(t=>t.done).length,p=L.length?dn/L.length:0,cf=new Set();conflictsOf(L).forEach(c=>{cf.add(c.a.id);cf.add(c.b.id)});
- const fc=firstConflict(),ld=loadOf(TODAY);
- let tip;
- if(!S.tasks.length)tip=`<div>还没有任务。可以先「+」新建任务，或用 AI 计划助手生成一份草案。</div>`;
- else if(fc)tip=`<div>发现 <b>${fc.c.length}</b> 处时间冲突（${dlabel(fc.d)}）。</div><button class="btn sm" style="margin-top:8px" onclick="showFix('${fc.d}')">查看调整建议</button>`;
- else if(ld.level!=='ok')tip=`<div>今天已安排 ${(ld.min/60).toFixed(1)} 小时，占可用时间 ${Math.round(ld.ratio*100)}%，偏满，建议留出缓冲。</div>`;
- else tip=`<div>近 7 天没有发现时间冲突，安排比较从容。</div>`;
- return `<div class="mut">${dlabel(TODAY)}</div><h1>${esc(S.greet)}，今天也要轻轻地出发 ☁️</h1>
- <div class="card row" style="margin-top:12px">${ring(p)}<div class="sp"><b>今日进度</b><div class="mut">${L.length?`已完成 ${dn} / ${L.length}`:'今天还没有任务'}</div></div><button class="btn sm" onclick="go('plan')">去计划</button></div>
- <div class="card soft"><div class="mut">💡 智能提醒 · 规则分析（非 AI）</div>${tip}</div>
+ const fc=firstConflict(),ld=loadOf(TODAY),pending=L.filter(t=>!t.done).sort((a,b)=>tm(a.s)-tm(b.s)),nextTask=pending[0],doneHabits=S.habits.filter(h=>h.log.includes(TODAY)).length,reviewReady=['done','block','plan'].every(k=>(S.review[TODAY]||{})[k]);
+ const focus=fc?`${fc.c.length} 处时间冲突需要处理`:ld.level==='over'?'今天安排过满，需要删减':!L.length?'今天还没有任务':nextTask?`下一项：${nextTask.s} ${nextTask.title}`:'今天的任务已经全部完成';
+ return `<div class="mut">${dlabel(TODAY)} · ${esc(S.greet)}</div><h1>今天先做什么</h1>
+ <div class="card today-brief" style="margin-top:12px"><div class="row"><div class="sp"><b>今日结论</b><div class="mut" style="margin-top:4px">${esc(focus)}</div></div>${ring(p)}</div><div class="grid" style="margin-top:12px"><div><b>${dn}/${L.length}</b><div class="mut">今日任务</div></div><div><b>${doneHabits}/${S.habits.length}</b><div class="mut">习惯完成</div></div><div><b>${reviewReady?'已记录':'待补充'}</b><div class="mut">今日复盘</div></div><div><b>${fc?fc.c.length:0}</b><div class="mut">时间冲突</div></div></div>${fc?`<button class="btn sm" style="margin-top:10px" onclick="showFix('${fc.d}')">处理时间冲突</button>`:''}</div>
  <h2>今日任务</h2><div class="card">${L.length?L.slice(0,4).map(t=>taskRow(t,cf)).join(''):'<div class="empty">🌱 暂无任务</div>'}</div>
  <h2>今日快速记录</h2>${quickRecordHub()}
- <div class="grid"><button class="tile" onclick="planSheet()"><span class="ic">🧭</span><b>AI 计划助手</b><span class="mut">制定或调整你的计划</span></button><button class="tile" onclick="knowledgeSheet()"><span class="ic">📚</span><b>知识积累</b><span class="mut">英文 · 视觉 · 阅读</span></button><button class="tile" onclick="go('stats')"><span class="ic">📊</span><b>成长复盘</b><span class="mut">完成率 · 时间分配</span></button><button class="tile" onclick="goHabits()"><span class="ic">🔥</span><b>习惯打卡</b><span class="mut">连续记录</span></button><button class="tile" onclick="notesSheet()"><span class="ic">💭</span><b>灵感速记</b><span class="mut">查看全部 · 新增</span></button><button class="tile" onclick="healthSheet()"><span class="ic">🥗</span><b>健康管理</b><span class="mut">${healthLine()}</span></button><button class="tile" onclick="outfitSheet()"><span class="ic">👗</span><b>穿搭助手</b><span class="mut">衣橱 ${S.wardrobe.length} 件</span></button></div>`}
+ <h2>常用工具</h2><div class="grid"><button class="tile" onclick="planSheet()"><span class="ic">🧭</span><b>AI 计划助手</b><span class="mut">制定或调整计划</span></button><button class="tile" onclick="knowledgeSheet()"><span class="ic">📚</span><b>知识积累</b><span class="mut">英文 · 视觉 · 阅读</span></button><button class="tile" onclick="go('stats')"><span class="ic">📊</span><b>成长复盘</b><span class="mut">完成率 · 时间分配</span></button><button class="tile" onclick="healthSheet()"><span class="ic">🥗</span><b>健康管理</b><span class="mut">${healthLine()}</span></button><button class="tile" onclick="outfitSheet()"><span class="ic">👗</span><b>穿搭助手</b><span class="mut">衣橱 ${S.wardrobe.length} 件</span></button></div>`}
 function quickRecordHub(){
   const review=S.review[TODAY]||{},latestNotes=S.notes.slice(0,3),doneHabits=S.habits.filter(h=>h.log.includes(TODAY)).length;
   const tabs=[['habits','习惯'],['notes','灵感'],['review','复盘']];
@@ -317,7 +344,7 @@ async function clearData(){if(!await confirmSheet('清空本机和服务端的�
 let AIM=[{r:'ai',t:'我是云序助手。告诉我目标或想安排的事，我会给出草案，你确认后才会写入日程。'}],aiBusy=false;
 function toggleAI(){const p=$('#aip');if(p.style.display==='flex'){p.style.display='none';return}p.style.display='flex';drawAI()}
 function draftHtml(m,i){if(!m.d||!m.d.length)return '';return m.d.map(t=>`<div class="card soft" style="margin:6px 0 0;padding:10px"><b>${esc(t.title)}</b><div class="mut">${dlabel(t.date)} ${t.s}-${t.e}<br>${esc(t.why)}${t.note?'<br><span style="color:var(--warn)">'+t.note+'</span>':''}</div></div>`).join('')+(m.added?'<div class="mut" style="margin-top:6px">✓ 已加入日程</div>':`<button class="btn sm" style="margin-top:6px" onclick="addAIDraft(${i})">确认加入日程</button>`)}
-function drawAI(){$('#aip').innerHTML=`<div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><b class="sp">✨ 云序助手 <span class="tag">AI</span></b><span class="mut">积分 ${S.pts}</span><button class="x" onclick="toggleAI()">✕</button></div><div id="aim" style="flex:1;overflow:auto;padding:10px 14px">${AIM.map((m,i)=>m.r==='me'?`<div style="text-align:right;margin:8px 0"><span style="display:inline-block;background:var(--pri);color:#fff;border-radius:16px;padding:7px 12px;max-width:85%;text-align:left">${esc(m.t)}</span></div>`:`<div style="margin:8px 0"><div style="display:inline-block;background:color-mix(in srgb,var(--pri) 12%,var(--card));border-radius:16px;padding:7px 12px;max-width:92%;white-space:pre-wrap">${esc(m.t)}</div>${draftHtml(m,i)}</div>`).join('')}${aiBusy?'<div class="mut">思考中…</div>':''}</div><div style="padding:4px 14px"><button class="btn ghost sm" onclick="sendAI('帮我安排明天的复习')">安排明天</button> <button class="btn ghost sm" onclick="sendAI('分析我这周的安排是否合理')">分析本周</button></div><div class="row" style="padding:6px 14px 12px"><input id="ai-in" placeholder="想安排什么？" onkeydown="if(event.key==='Enter')sendAI()"><button class="btn sm" onclick="sendAI()">发送</button></div>`;const a=$('#aim');a.scrollTop=a.scrollHeight}
+function drawAI(){$('#aip').innerHTML=`<div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><b class="sp">✨ 云序助手 <span class="tag">AI</span></b><span class="mut">积分 ${S.pts}</span><button class="x" onclick="toggleAI()">✕</button></div><div id="aim" style="flex:1;overflow:auto;padding:10px 14px">${AIM.map((m,i)=>m.r==='me'?`<div style="text-align:right;margin:8px 0"><span style="display:inline-block;background:var(--pri);color:var(--on-pri);border-radius:16px;padding:7px 12px;max-width:85%;text-align:left">${esc(m.t)}</span></div>`:`<div style="margin:8px 0"><div style="display:inline-block;background:color-mix(in srgb,var(--pri) 12%,var(--card));border-radius:16px;padding:7px 12px;max-width:92%;white-space:pre-wrap">${esc(m.t)}</div>${draftHtml(m,i)}</div>`).join('')}${aiBusy?'<div class="mut">思考中…</div>':''}</div><div style="padding:4px 14px"><button class="btn ghost sm" onclick="sendAI('帮我安排明天的复习')">安排明天</button> <button class="btn ghost sm" onclick="sendAI('分析我这周的安排是否合理')">分析本周</button></div><div class="row" style="padding:6px 14px 12px"><input id="ai-in" placeholder="想安排什么？" onkeydown="if(event.key==='Enter')sendAI()"><button class="btn sm" onclick="sendAI()">发送</button></div>`;const a=$('#aim');a.scrollTop=a.scrollHeight}
 function fixAITask(x,taken){
  if(!x||typeof x.title!=='string'||!x.title.trim())return null;
  const re=/^([01]\d|2[0-3]):[0-5]\d$/;
@@ -351,10 +378,13 @@ async function runInsight(){if(insBusy)return;if(S.pts<2){AIINS={summary:'积分
  const fc=firstConflict(),pay={last7days:days,doneMinutesByCategory:cm,totalTasks:S.tasks.length,upcomingConflictDays:fc?[fc.d]:[]};
  try{const r=await api('/api/ai/analyze',{method:'POST',body:JSON.stringify({payload:pay})});AIINS={summary:r.summary||'',findings:r.findings||[],suggestion:r.suggestion||''};spend(2,'AI 数据解读')}catch(e){AIINS={summary:e&&e.message?e.message:'AI 数据解读暂时不可用，请稍后再试。'}}
  insBusy=false;if(box())box().innerHTML=insHtml()}
-/* ---- 账号 / 积分商城 / 健康 / 穿搭 / 管理端（演示，无真实安全） ---- */
+/* ---- 账号 / 积分 / 健康 / 穿搭 / 管理端 ---- */
 const users=()=>{try{return JSON.parse(LS.getItem('yunduo_users'))||[]}catch(e){return[]}},saveUsers=u=>{try{LS.setItem('yunduo_users',JSON.stringify(u))}catch(e){}};
 function loadS(){
-  S=null;try{S=JSON.parse(LS.getItem(K))}catch(e){}S=S||{};
+  S=null;let recovered=false;
+  try{S=JSON.parse(LS.getItem(K))}catch(e){}
+  if(!S){try{S=JSON.parse(LS.getItem(K+'_backup'));recovered=Boolean(S)}catch(e){}}
+  S=S||{};
   const d={tasks:[],goals:[],habits:[],notes:[],review:{},accent:'apple',theme:'soft',greet:ME,pts:10,ptlog:[{d:TODAY,n:10,why:'新用户赠送',sys:true}],knowledge:{doneDate:'',readDate:'',favs:[],books:[]},health:{ex:[],diet:[]},wardrobe:[]};
   for(const k in d)if(S[k]===undefined)S[k]=d[k];
   S.knowledge=S.knowledge&&typeof S.knowledge==='object'?S.knowledge:{};
@@ -371,9 +401,10 @@ function loadS(){
   S.health=S.health&&typeof S.health==='object'?S.health:{};
   if(!Array.isArray(S.health.ex))S.health.ex=[];
   if(!Array.isArray(S.health.diet))S.health.diet=[];
+  if(recovered)setTimeout(()=>toastAction('检测到本地数据损坏，已从自动备份恢复',[],6000),0)
 }
 let lm='user',reg=false;
-function loginUI(){const L=$('#login');L.style.display='flex';const a=lm==='admin';L.innerHTML=`<div style='font-size:64px'>☁️</div><h1>云序计划</h1><div class='seg' style='width:260px;margin:12px 0'><button class='${a?'':'on'}' onclick="lm='user';reg=false;loginUI()">用户端</button><button class='${a?'on':''}' onclick="lm='admin';reg=false;loginUI()">管理端</button></div><div style='width:100%;max-width:300px;text-align:left'><label>账号</label><input id='l-u' autocomplete='off'><label>密码</label><input id='l-p' type='password' autocomplete='off'><div id='l-w'></div><button class='btn' style='width:100%;margin-top:14px' onclick=doLogin()>${reg?'注册并登录':'登录'}</button>${a?'':`<button class='btn ghost' style='width:100%;margin-top:8px' onclick='reg=!reg;loginUI()'>${reg?'已有账号？去登录':'没有账号？注册'}</button>`}</div>${LS.mem?"<div class='warn' style='max-width:300px;margin-top:12px'>⚠ 当前浏览器无法使用本地存储，部分演示数据（任务、习惯等）刷新后会丢失；账号和积分不受影响。</div>":''}<div class='mut' style='margin-top:14px;max-width:300px'>账号密码由服务端校验并安全存储（PBKDF2 哈希）；管理员账号由服务端 ADMIN_USERNAMES 指定。</div>`}
+function loginUI(){const L=$('#login');L.style.display='flex';const a=lm==='admin';L.innerHTML=`<div style='font-size:64px'>☁️</div><h1>云序计划</h1><div class='seg' style='width:260px;margin:12px 0'><button class='${a?'':'on'}' onclick="lm='user';reg=false;loginUI()">用户端</button><button class='${a?'on':''}' onclick="lm='admin';reg=false;loginUI()">管理端</button></div><div style='width:100%;max-width:300px;text-align:left'><label>账号</label><input id='l-u' autocomplete='off'><label>密码</label><input id='l-p' type='password' autocomplete='off'><div id='l-w'></div><button class='btn' style='width:100%;margin-top:14px' onclick=doLogin()>${reg?'注册并登录':'登录'}</button>${a?'':`<button class='btn ghost' style='width:100%;margin-top:8px' onclick='reg=!reg;loginUI()'>${reg?'已有账号？去登录':'没有账号？注册'}</button>`}</div>${LS.mem?"<div class='warn' style='max-width:300px;margin-top:12px'>⚠ 当前浏览器无法使用本地存储，任务、习惯等工作数据刷新后会丢失；账号和积分不受影响。</div>":''}<div class='mut' style='margin-top:14px;max-width:300px'>账号密码由服务端校验并安全存储（PBKDF2 哈希）；管理员账号由服务端 ADMIN_USERNAMES 指定。</div>`}
 async function doLogin(){const u=$('#l-u').value.trim(),p=$('#l-p').value,w=$('#l-w'),err=m=>{w.innerHTML='<div class="warn">'+m+'</div>'};
  if(!u||!p)return err('请输入账号和密码');
  if(lm==='admin'){try{const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});if(r.user&&r.user.role==='admin'){TOKEN=r.token||'';return enter(u,'admin',TOKEN,r.user.points)}}catch(e){}return err('管理员账号或密码不对')}
@@ -385,22 +416,24 @@ async function enter(name,role,token,points,showSplash=true){ROLE=role;ME=name;i
  const savedView=LS.getItem('yunduo_view_'+name)||'home';view=VIEWS.includes(savedView)?savedView:'home';
  WS_CONFLICT=false;PENDING_CONFLICT=null;
  WS_UID++;
- $('#splash').style.display='flex';$('#splash').innerHTML='<div class="cloud">☁️</div><h2>正在加载云端数据…</h2>';
- await loadWorkspace(TOKEN,name,WS_UID);
+ $('#splash').style.display='flex';$('#splash').innerHTML=OFFLINE_MODE?'<div class="cloud">☁️</div><h2>正在打开本机工作区…</h2><div class="mut">网络恢复后会自动同步</div>':'<div class="cloud">☁️</div><h2>正在加载云端数据…</h2>';
+  if(OFFLINE_MODE){setSyncState('离线模式 · 正在使用本机数据')}else{await loadWorkspace(TOKEN,name,WS_UID)}
  if(WS_NEW){WS_NEW=false;seedDefaults()}
  $('#fab').style.display='';if(showSplash){splash();$('#splash').style.display='flex'}else{$('#splash').style.display='none'}render()}
 async function logout(){
  if(WS_TIMER){clearTimeout(WS_TIMER);WS_TIMER=null}
+ if(SYNC_RETRY_TIMER){clearTimeout(SYNC_RETRY_TIMER);SYNC_RETRY_TIMER=null}
+ SYNC_FAILURES=0;OFFLINE_MODE=!navigator.onLine;
  if(ROLE==='user'&&TOKEN){await Promise.race([syncWorkspace(),new Promise(r=>setTimeout(r,1500))])}
  WS_CONFLICT=false;PENDING_CONFLICT=null;
  WS_UID++;
  api('/api/logout',{method:'POST'}).catch(()=>{});
  try{LS.removeItem('yunduo_session');LS.removeItem('yunduo_token')}catch(e){}
  TOKEN='';ROLE=null;ME=null;setSyncState('');$('#aip').style.display='none';AIM.length=1;AIINS=null;$('#main').innerHTML='';$('#nav').innerHTML='';lm='user';loginUI()}
-async function boot(){$('#splash').style.display='none';let s='';try{s=LS.getItem('yunduo_session')||''}catch(e){}const i=s.indexOf(':'),role=s.slice(0,i),name=s.slice(i+1);TOKEN=LS.getItem('yunduo_token')||'';
- if(!TOKEN)return loginUI();
- try{const r=await api('/api/me');if(r.user)return enter(name,r.user.role||'user',TOKEN,r.user.points,false)}catch(e){}
- loginUI()}
+async function boot(){$('#splash').style.display='flex';$('#splash').innerHTML='<div class="cloud">☁️</div><h2>正在连接云序计划…</h2>';let s='';try{s=LS.getItem('yunduo_session')||''}catch(e){}const i=s.indexOf(':'),role=s.slice(0,i),name=s.slice(i+1);TOKEN=LS.getItem('yunduo_token')||'';
+ if(!TOKEN){$('#splash').style.display='none';return loginUI()}
+ try{const r=await api('/api/me');if(r.user)return enter(name,r.user.role||'user',TOKEN,r.user.points,false)}catch(e){if(e.network&&name&&role==='user'){OFFLINE_MODE=true;return enter(name,'user',TOKEN,undefined,false)}}
+ $('#splash').style.display='none';loginUI()}
 async function renderAdmin(){$('#nav').innerHTML='';$('#main').innerHTML=loadingBlock('正在加载管理后台…');let U=[],P=0;try{const [r,c,l,pl]=await Promise.all([api('/api/admin/users'),api('/api/admin/ai-config'),api('/api/admin/logs?limit=30'),api('/api/admin/point-logs?limit=100')]);U=r.users||[];P=U.reduce((a,u)=>a+(u.points||0),0);AI_CFG=c||AI_CFG;ADMIN_LOGS=l.logs||[];ADMIN_POINT_LOGS=pl.logs||[]}catch(e){$('#main').innerHTML=`<div class='card'><div class='warn'>${esc(e.message||'加载失败')}</div><button class='btn sm' onclick='renderAdmin()'>重新加载</button></div>`;return}
  const rows=U.map(u=>`<div class='card'><div class='row'><b class='sp'>${esc(u.username)}${u.role==='admin'?" <span class='tag'>管理员</span>":''}${u.disabled?" <span class='tag h'>已禁用</span>":''}</b><span class='mut'>注册 ${fmtServerTime(u.created_at)}</span></div><div class='mut'>积分 ${u.points||0} · 最近登录 ${fmtServerTime(u.last_login)}</div><div class='row' style='margin-top:8px'><button class='btn ghost sm' data-i=${esc(u.username)} onclick=grantSheet(this.dataset.i)>发放积分</button>${u.role==='admin'?'':`<button class='btn ghost sm' data-i=${esc(u.username)} onclick=toggleUser(this.dataset.i,${u.disabled?1:0})>${u.disabled?'启用':'禁用'}</button><button class='btn ghost sm' data-i=${esc(u.username)} onclick=delUser(this.dataset.i)>删除</button>`}</div></div>`).join('');
  const cfgText=AI_CFG.source==='environment'?'环境变量已配置':AI_CFG.configured?'中转服务已配置':'未配置';
@@ -631,26 +664,35 @@ async function kReadDone(){
   }
 }
 /* ---- 工作区云同步 ---- */
-let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0,WS_CONFLICT=false,PENDING_CONFLICT=null,WS_NEW=false;
+let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0,WS_CONFLICT=false,PENDING_CONFLICT=null,WS_NEW=false,OFFLINE_MODE=!navigator.onLine,SYNC_RETRY_TIMER=null,SYNC_FAILURES=0;
 function setSyncState(t){const el=$('#sync-state');if(el)el.textContent=t||''}
 function backupLocal(name){try{LS.setItem('yunduo_backup_'+name+'_'+Date.now(),JSON.stringify(S))}catch(e){}}
-function scheduleSync(){if(WS_CONFLICT||ROLE!=='user'||!TOKEN)return;if(PENDING_CONFLICT&&PENDING_CONFLICT.autoApplied){PENDING_CONFLICT=null;setSyncState('云端已同步');hideToast()}if(WS_TIMER)clearTimeout(WS_TIMER);WS_TIMER=setTimeout(()=>{WS_TIMER=null;syncWorkspace()},800)}
+function scheduleSync(){if(WS_CONFLICT||ROLE!=='user'||!TOKEN)return;if(PENDING_CONFLICT&&PENDING_CONFLICT.autoApplied){PENDING_CONFLICT=null;setSyncState('云端已同步');hideToast()}if(OFFLINE_MODE){setSyncState('离线 · 修改已保存在本机');return}if(WS_TIMER)clearTimeout(WS_TIMER);WS_TIMER=setTimeout(()=>{WS_TIMER=null;syncWorkspace()},800)}
 function snapshotData(){const d={...S};delete d.pts;delete d.ptlog;delete d.aiUse;return d}
 function applyCloud(r){const hasData=r.data&&typeof r.data==='object'&&Object.keys(r.data).length>0;if(hasData){const d={...r.data};delete d.pts;delete d.ptlog;Object.assign(S,d)}else{S.tasks=Array.isArray(r.tasks)?r.tasks:[];S.goals=Array.isArray(r.goals)?r.goals:[];S.review=(r.review&&typeof r.review==='object')?r.review:{}}}
 async function syncWorkspace(){
  if(WS_CONFLICT)return;
  if(ROLE!=='user'||!TOKEN)return;
+  if(OFFLINE_MODE){setSyncState('离线 · 修改已保存在本机');return}
  if(WS_BUSY){WS_DIRTY=true;return}
  const token=TOKEN,uid=WS_UID;
  WS_BUSY=true;WS_DIRTY=false;setSyncState('同步中…');
  try{
   const r=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+token},body:JSON.stringify({baseRev:WS_REV,tasks:S.tasks,goals:S.goals,review:S.review,data:snapshotData()})});
   if(uid!==WS_UID)return;
-  WS_REV=Number(r.rev)||WS_REV+1;setSyncState('云端已同步');
+   WS_REV=Number(r.rev)||WS_REV+1;SYNC_FAILURES=0;OFFLINE_MODE=false;setSyncState('云端已同步');
  }catch(e){
   if(uid!==WS_UID)return;
   if(e.status===409){await resolveConflict(token,uid)}
-  else{setSyncState('云端未同步');toastAction('云端同步失败，数据已保存在本机',[{label:'重试',onClick:()=>syncWorkspace()}],5000)}
+   else if(e.network){
+     OFFLINE_MODE=!navigator.onLine;
+     SYNC_FAILURES++;
+     setSyncState('连接中断 · 修改已保存在本机');
+     if(!SYNC_RETRY_TIMER&&SYNC_FAILURES<=5){
+       const wait=Math.min(15000,1000*2**(SYNC_FAILURES-1));
+       SYNC_RETRY_TIMER=setTimeout(()=>{SYNC_RETRY_TIMER=null;OFFLINE_MODE=false;syncWorkspace()},wait)
+     }else if(SYNC_FAILURES>5)toastAction('网络仍未恢复，数据已保存在本机',[{label:'重试',onClick:()=>syncWorkspace()}],6000)
+   }else{setSyncState('云端未同步');toastAction('云端同步失败，数据已保存在本机',[{label:'重试',onClick:()=>syncWorkspace()}],5000)}
  }finally{
   WS_BUSY=false;
   if(WS_DIRTY&&uid===WS_UID)scheduleSync();
@@ -721,6 +763,8 @@ async function loadWorkspace(token,name,uid){
 window.addEventListener('storage',e=>{if(e.key===K&&ROLE==='user'){loadS();render();toast('数据已从其他标签页更新')}});
 window.addEventListener('focus',()=>refreshPoints(false));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPoints(false)});
+window.addEventListener('offline',()=>{OFFLINE_MODE=true;setSyncState('离线 · 修改已保存在本机')});
+window.addEventListener('online',()=>{OFFLINE_MODE=false;clearTimeout(SYNC_RETRY_TIMER);SYNC_RETRY_TIMER=null;SYNC_FAILURES=0;setSyncState('网络已恢复 · 正在同步');refreshPoints(true);syncWorkspace()});
 const PRESET_WARDROBE=[
  {n:'白衬衫',c:'上衣',s:'四季',k:'白色'},
  {n:'黑色T恤',c:'上衣',s:'夏',k:'黑色'},
@@ -755,7 +799,18 @@ function ensureWardrobe(){
 }
 function restoreWardrobe(){S.wardrobe=PRESET_WARDROBE.map(x=>({id:uid(),...x}));save();outfitSheet();toast('已恢复预设衣橱')}
 window.addEventListener('popstate',()=>{if($('#wrap').style.display==='flex'){$('#wrap').style.display='none';SHEET_HISTORY=false;if(CONFIRM_RESOLVER){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;resolve(false)}}});
-boot();
+function showFatal(error){
+  console.error('页面启动失败:',error);
+  const splash=$('#splash');
+  if(!splash)return;
+  splash.style.display='flex';
+  splash.innerHTML=`<div class="cloud">☁️</div><h2>页面暂时无法启动</h2><div class="warn" style="max-width:360px">本机数据仍保存在浏览器中。可以重试加载，或先导出备份。</div><div class="row" style="margin-top:14px"><button class="btn ghost" onclick="location.reload()">重新加载</button><button class="btn" onclick="exportUserData('all')">导出本机数据</button></div>`
+}
+window.addEventListener('error',event=>{console.error('页面运行异常:',event.error||event.message);toastAction('页面操作遇到异常，已保留当前数据',[{label:'刷新',onClick:()=>location.reload()}],6000)});
+window.addEventListener('unhandledrejection',event=>{console.error('未处理的异步异常:',event.reason);event.preventDefault();toastAction('操作未完成，数据已保留在本机',[{label:'重试',onClick:()=>location.reload()}],6000)});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(error=>console.warn('离线缓存注册失败:',error)));
+async function startApp(){try{await boot()}catch(error){showFatal(error)}}
+startApp();
 </script>
 </body>
 </html>

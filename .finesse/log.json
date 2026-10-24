@@ -1,0 +1,18 @@
+[
+  {
+    "date": "2026-10-24",
+    "register": "product",
+    "axes": {
+      "palette": "tinted sage paper",
+      "type": "system sans with tabular data",
+      "layout": "compact personal workbench",
+      "motion": "feedback only",
+      "material": "paper surface"
+    },
+    "dials": {
+      "soul": 6,
+      "spectacle": 2,
+      "density": 7
+    }
+  }
+]
