@@ -524,6 +524,9 @@ async function main() {
     tooltipCheck.opened && tooltipCheck.closed && tooltipCheck.hasText,
     'Tooltip 无法通过点击和键盘正常开关',
   )
+  await client.evaluate("go('me'); document.querySelector('.tip').click(); true")
+  await captureScreenshot('07-Tooltip.png')
+  await client.evaluate("document.querySelector('.tip').classList.remove('open'); go('home'); true")
   console.log('✓ 长说明 Tooltip 交互')
 
   const dataHubCheck = await client.evaluate(`
@@ -660,10 +663,14 @@ async function main() {
         actions: document.querySelector('#adj-actions')?.innerText || '',
         toast: document.querySelector('#toast')?.innerText || '',
         synced: (AIM[AIM.length - 1]?.t || '').includes('本周安排偏满'),
+        structured: AIM[AIM.length - 1]?.kind === 'adjust' &&
+          aiMessageHtml(AIM[AIM.length - 1]).includes('assistant-adjust'),
+        fullText: AIM[AIM.length - 1]?.t === LAST_ADJUST_TEXT,
         generateReplaced: !document.querySelector('#adj-run')
       };
       window.__e2eAdjustCleanup = () => {
         closeSheet();
+        document.querySelector('#aip').style.display = 'none';
         api = originalApi;
         spend = originalSpend;
         S.pts = originalPoints;
@@ -679,10 +686,14 @@ async function main() {
       adjustActions.actions.includes('查看云序助手记录') &&
       adjustActions.toast.includes('已同步到云序助手聊天记录') &&
       adjustActions.synced &&
+      adjustActions.structured &&
+      adjustActions.fullText &&
       adjustActions.generateReplaced,
     `AI 计划调整后续动作失败：${JSON.stringify(adjustActions)}`,
   )
   await captureScreenshot('03-AI调整反馈.png')
+  await client.evaluate("openAdjustInAssistant(); true")
+  await captureScreenshot('06-云序助手调整记录.png')
   await client.evaluate("window.__e2eAdjustCleanup(); true")
   console.log('✓ AI 调整建议复制、确认与云序助手同步')
 
@@ -718,6 +729,43 @@ async function main() {
     '长期目标自动进度或截止日期计算失败',
   )
   console.log('✓ 长期任务关联、里程碑与时间进度')
+
+  const singleDayStats = await client.evaluate(`
+    (() => {
+      const originalTasks = S.tasks;
+      const originalRange = statRange;
+      const originalView = view;
+      const yesterday = addDays(TODAY, -1);
+      S.tasks = [
+        { id: 's1', title: '昨日任务', date: yesterday, s: '09:00', e: '09:30', done: true, cat: 'study' },
+        { id: 's2', title: '今日任务', date: TODAY, s: '10:00', e: '10:30', done: true, cat: 'life' },
+        { id: 's3', title: '未来任务', date: addDays(TODAY, 1), s: '11:00', e: '11:30', done: false, cat: 'study' }
+      ];
+      statRange = 'yesterday';
+      view = 'stats';
+      render();
+      const compact = document.querySelector('#main').innerText.includes('昨日完成率') &&
+        !document.querySelector('#main svg');
+      S.tasks = [
+        { id: 's4', title: '今日任务 A', date: TODAY, s: '10:00', e: '10:30', done: true, cat: 'study' },
+        { id: 's5', title: '今日任务 B', date: TODAY, s: '11:00', e: '11:30', done: false, cat: 'study' },
+        { id: 's6', title: '明日任务', date: addDays(TODAY, 1), s: '12:00', e: '12:30', done: false, cat: 'study' }
+      ];
+      render();
+      const emptyText = document.querySelector('#main').innerText;
+      const empty = emptyText.includes('没有任务记录');
+      S.tasks = originalTasks;
+      statRange = originalRange;
+      view = originalView;
+      render();
+      return { compact, empty, emptyText: empty ? '' : emptyText.slice(0, 320) };
+    })()
+  `)
+  assert(
+    singleDayStats.compact && singleDayStats.empty,
+    `单日复盘展示了不合适的图表：${JSON.stringify(singleDayStats)}`,
+  )
+  console.log('✓ 单日复盘使用紧凑展示')
 
   const importCheck = await client.evaluate(`
     (() => {
@@ -784,6 +832,24 @@ async function main() {
   )
   console.log('✓ 阅读笔记、标签、筛选与统计')
 
+  const drawerCheck = await client.evaluate(`
+    (() => {
+      knowledgeSheet('read', true);
+      bookDetail('e2e-book');
+      const detailOpened = document.querySelector('#sheet').innerText.includes('阅读笔记');
+      sheetBack();
+      return {
+        detailOpened,
+        returnedToList: document.querySelector('#sheet').innerText.includes('我的书架')
+      };
+    })()
+  `)
+  assert(
+    drawerCheck.detailOpened && drawerCheck.returnedToList,
+    '抽屉多级返回没有恢复到上一层',
+  )
+  console.log('✓ 抽屉多级返回')
+
   const bookEntry = await client.evaluate(`
     (() => {
       addBook('custom');
@@ -807,6 +873,32 @@ async function main() {
     `书籍自定义输入不稳定：${JSON.stringify(bookEntry)}`,
   )
   console.log('✓ 书籍自定义添加输入稳定')
+
+  const bookDelete = await client.evaluate(`
+    (() => {
+      const book = S.knowledge.books.find(item => item.title === 'E2E 流畅添加');
+      delBook(book.id);
+      const stayedInShelf = document.querySelector('#wrap').style.display === 'flex' &&
+        document.querySelector('#sheet').innerText.includes('我的书架');
+      const undoVisible = document.querySelector('#undo-toast').style.display === 'flex';
+      const removed = !S.knowledge.books.some(item => item.id === book.id);
+      document.querySelector('#undo-toast button').click();
+      return {
+        stayedInShelf,
+        undoVisible,
+        removed,
+        restored: S.knowledge.books.some(item => item.id === book.id)
+      };
+    })()
+  `)
+  assert(
+    bookDelete.stayedInShelf &&
+      bookDelete.undoVisible &&
+      bookDelete.removed &&
+      bookDelete.restored,
+    `书籍删除与撤销失败：${JSON.stringify(bookDelete)}`,
+  )
+  console.log('✓ 书籍删除保留书架并支持撤销')
 
   const readingDone = await client.evaluate(`
     (async () => {
@@ -1003,11 +1095,19 @@ async function main() {
       document.querySelector('#k-m').value = 'deepseek-chat';
       await saveKey();
       await new Promise(resolve => setTimeout(resolve, 500));
+      const filterUser = ADMIN_POINT_LOGS[0]?.username || 'all';
+      setAdminPointFilter('user', filterUser);
+      setAdminPointFilter('range', 'all');
+      const pointText = document.querySelector('#admin-point-logs')?.innerText || '';
       return {
         role: ROLE,
         configured: AI_CFG.configured,
         hasLog: document.querySelector('#main').innerText.includes('管理员操作日志'),
         hasPointLogs: document.querySelector('#main').innerText.includes('积分明细'),
+        pointFilter: Boolean(document.querySelector('#admin-point-user')) &&
+          document.querySelectorAll('#main .seg button').length >= 4,
+        pointFiltered: filterUser === 'all' || pointText.includes(filterUser),
+        pointGrouped: Boolean(document.querySelector('.admin-point-date')),
         mainText: document.querySelector('#main').innerText.slice(0, 600),
         leaked: document.body.innerText.includes('sk-e2e-browser'),
         token: TOKEN
@@ -1034,6 +1134,14 @@ async function main() {
   }
   assert(admin.role === 'admin' && admin.configured, '管理员 AI 配置失败')
   assert(admin.hasPointLogs, '管理员积分明细没有显示')
+  assert(
+    admin.pointFilter && admin.pointFiltered && admin.pointGrouped,
+    `管理员积分筛选或时间分组失败：${JSON.stringify({
+      pointFilter: admin.pointFilter,
+      pointFiltered: admin.pointFiltered,
+      pointGrouped: admin.pointGrouped,
+    })}`,
+  )
 
   const logs = await fetchJson(`http://127.0.0.1:${port}/api/admin/logs`, {
     headers: { Authorization: `Bearer ${admin.token}` },

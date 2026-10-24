@@ -36,6 +36,7 @@ h1{font-size:21px;margin:4px 0 2px;text-wrap:balance}h2,h3{text-wrap:balance}h2{
 .chk.on{background:var(--pri)}
 .task{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.task:last-child{border:0}
 .task.done .t{text-decoration:line-through;color:var(--mut)}
+.admin-point-date{font-size:12px;font-weight:700;color:var(--pri-ink);padding:12px 0 3px;border-bottom:1px solid var(--line)}
 .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--pri) 14%,var(--card));color:var(--pri-ink);margin-right:4px}
 .tag.h{background:var(--warn-bg);color:var(--warn-ink)}
 .warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid color-mix(in srgb,var(--warn) 22%,transparent);border-radius:12px;padding:10px 12px;font-size:13px;margin:8px 0}
@@ -65,15 +66,20 @@ nav .plus{background:var(--pri);color:var(--on-pri);width:58px;height:58px;borde
 #login{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow:auto;background:var(--bg);text-align:center}
 #fab{position:fixed;right:max(14px,calc(50% - 226px));bottom:104px;width:50px;height:50px;border-radius:50%;border:0;background:var(--card);color:var(--pri-ink);font-size:24px;box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:8;cursor:pointer}
 #aip{position:fixed;right:max(14px,calc(50% - 226px));bottom:164px;width:min(360px,calc(100vw - 28px));height:min(68vh,520px);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-lg);z-index:9;display:none;flex-direction:column;overflow:hidden}
+.assistant-adjust{display:inline-block;max-width:92%;padding:10px 11px;border-radius:14px;background:color-mix(in srgb,var(--pri) 9%,var(--panel));text-align:left}
+.assistant-adjust-head{font-weight:700;color:var(--pri-ink);margin-bottom:6px}.assistant-adjust-item{padding:7px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}.assistant-adjust-item:first-of-type{border-top:0}
 .heat{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.heat i{aspect-ratio:1;border-radius:6px;display:block}
 .quick-panel{max-height:260px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:2px}
 .quick-record>summary{list-style:none;display:flex;align-items:center;gap:8px}
 .quick-record>summary::-webkit-details-marker{display:none}
 .quick-record>summary .quick-hint::after{content:'展开'}.quick-record[open]>summary .quick-hint::after{content:'收起'}
 .data-hub>summary{list-style:none}.data-hub>summary::-webkit-details-marker{display:none}.data-hub>summary::after{content:'+';font-size:18px;color:var(--mut)}.data-hub[open]>summary::after{content:'-'}
-.tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--pri-ink);font:700 12px/1 "PingFang SC","Microsoft YaHei",sans-serif;cursor:help;flex:none;vertical-align:middle}
-.tip::after{content:attr(data-tip);position:absolute;right:0;top:calc(100% + 8px);z-index:80;width:min(280px,calc(100vw - 44px));padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);box-shadow:var(--shadow-lg);font:400 12px/1.55 "PingFang SC","Microsoft YaHei",sans-serif;text-align:left;white-space:normal;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .14s ease,transform .14s ease,visibility .14s}
-.tip:hover::after,.tip:focus-visible::after,.tip.open::after{opacity:1;visibility:visible;transform:translateY(0)}
+.tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid var(--line);border-radius:50%;background:color-mix(in srgb,var(--card) 88%,transparent);color:var(--mut);font:700 11px/1 "PingFang SC","Microsoft YaHei",sans-serif;cursor:help;flex:none;vertical-align:middle}
+.tip::before{content:'';position:absolute;right:7px;top:calc(100% + 3px);z-index:81;width:0;height:0;border:5px solid transparent;border-bottom-color:#1f2b26;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,visibility .14s}
+.tip::after{content:attr(data-tip);position:absolute;right:0;top:calc(100% + 12px);z-index:80;width:min(248px,calc(100vw - 36px));padding:8px 10px;border-radius:9px;background:#1f2b26;color:#f3f8f5;box-shadow:0 10px 28px rgba(10,22,17,.24);font:400 11.5px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;text-align:left;white-space:normal;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-3px);transition:opacity .14s ease,transform .14s ease,visibility .14s}
+.tip:hover::after,.tip:hover::before,.tip:focus-visible::after,.tip:focus-visible::before,.tip.open::after,.tip.open::before{opacity:1;visibility:visible;transform:translateY(0)}
+#undo-toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:65;width:max-content;max-width:min(430px,calc(100vw - 28px));display:none;align-items:center;gap:14px;padding:10px 12px 10px 15px;border-radius:12px;background:#1f2b26;color:#f3f8f5;box-shadow:0 12px 34px rgba(10,22,17,.28);font-size:13px;transform:translateX(-50%)}
+#undo-toast span{min-width:0;overflow-wrap:anywhere}#undo-toast button{border:0;background:transparent;color:#79dfb9;font:700 13px/1 inherit;min-height:32px;padding:0 6px;cursor:pointer;flex:none}
 .sw{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:1px solid var(--line)}
 summary{cursor:pointer;font-weight:600;padding:4px 0}
 .skip-link{position:fixed;left:12px;top:-60px;z-index:100;background:var(--card);color:var(--ink);padding:10px 14px;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-lg);text-decoration:none}
@@ -94,7 +100,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}
 </head>
 <body>
     <a class="skip-link" href="#main">跳到主要内容</a>
-    <div id="app"><div id="sync-state" class="mut" style="text-align:center;font-size:11px;padding:4px;cursor:pointer" aria-live="polite" onclick="handleSyncClick()"></div><div id="splash"></div><main id="main" tabindex="-1"></main><nav id="nav"></nav><div id="wrap" onclick="if(event.target===this)closeSheet()"><div id="sheet"></div></div><button id="fab" onclick="toggleAI()" aria-label="AI助手">✨</button><div id="aip"></div><div id="login"></div><div id="toast" role="status" aria-live="polite"></div></div>
+    <div id="app"><div id="sync-state" class="mut" style="text-align:center;font-size:11px;padding:4px;cursor:pointer" aria-live="polite" onclick="handleSyncClick()"></div><div id="splash"></div><main id="main" tabindex="-1"></main><nav id="nav"></nav><div id="wrap" onclick="if(event.target===this)closeSheet()"><div id="sheet"></div></div><button id="fab" onclick="toggleAI()" aria-label="AI助手">✨</button><div id="aip"></div><div id="login"></div><div id="toast" role="status" aria-live="polite"></div><div id="undo-toast" role="status" aria-live="polite"></div></div>
 <script>
 const LS=(()=>{try{localStorage.setItem('__t','1');if(localStorage.getItem('__t')==='1'){localStorage.removeItem('__t');return localStorage}}catch(e){}const m={};return{mem:true,getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}})();
 const $=s=>document.querySelector(s);let K='yunduo_v1',ROLE=null,ME=null;
@@ -103,7 +109,9 @@ let TOKEN=LS.getItem('yunduo_token')||'';
 let AI_CFG={configured:false,source:'none',model:'deepseek-chat'};
 let ADMIN_LOGS=[];
 let ADMIN_POINT_LOGS=[];
+let ADMIN_POINT_USER='all',ADMIN_POINT_RANGE='7';
 let PENDING_IMPORT=null;
+let UNDO_TOAST_TIMER=null;
 try{LS.removeItem('yunduo_ai')}catch(e){}
 async function api(path,opts={}){
   const method=String(opts.method||'GET').toUpperCase(),attempts=method==='GET'?2:1,timeout=path.startsWith('/api/ai/')?70000:15000;
@@ -167,18 +175,27 @@ let TOAST_H=null;
 const hideToast=()=>{clearTimeout(TOAST_H);const t=$('#toast');if(t)t.style.display='none'};
 const toast=m=>{const t=$('#toast');t.innerHTML='';t.textContent=m;t.style.display='flex';clearTimeout(TOAST_H);TOAST_H=setTimeout(()=>t.style.display='none',1800)};
 const toastAction=(m,actions=[],duration=8000)=>{const t=$('#toast');t.innerHTML='';const text=document.createElement('span');text.textContent=m;t.appendChild(text);if(actions.length){const box=document.createElement('span');box.className='toast-actions';actions.forEach(a=>{const b=document.createElement('button');b.className='toast-action';b.textContent=a.label;b.onclick=()=>{t.style.display='none';a.onClick&&a.onClick()};box.appendChild(b)});t.appendChild(box)}t.style.display='flex';clearTimeout(TOAST_H);TOAST_H=setTimeout(()=>t.style.display='none',duration)};
+function hideUndo(){clearTimeout(UNDO_TOAST_TIMER);const el=$('#undo-toast');if(el)el.style.display='none'}
+function showUndo(message,onUndo,duration=5000){
+ const el=$('#undo-toast');if(!el)return;
+ el.innerHTML='';const text=document.createElement('span');text.textContent=message;el.appendChild(text);
+ const button=document.createElement('button');button.type='button';button.textContent='撤销';button.onclick=()=>{hideUndo();onUndo&&onUndo()};el.appendChild(button);
+ el.style.display='flex';clearTimeout(UNDO_TOAST_TIMER);UNDO_TOAST_TIMER=setTimeout(()=>hideUndo(),duration);
+}
 const loadingBlock=(message='正在加载…')=>`<div class="card" role="status" aria-live="polite"><div class="row"><span class="cloud" style="font-size:26px;animation:fl 1.8s ease-in-out infinite">☁️</span><div class="sp"><b>${esc(message)}</b><div class="mut">请稍候，不会覆盖你已有的数据</div></div></div></div>`;
-let SHEET_HISTORY=false;
+let SHEET_HISTORY=false,SHEET_STACK=[];
 let CONFIRM_RESOLVER=null;
-const openSheet=h=>{$('#sheet').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" onclick="closeSheet()">← 返回</button></div>`+h;const wrap=$('#wrap');wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
-const closeSheet=()=>{$('#wrap').style.display='none';if(SHEET_HISTORY){SHEET_HISTORY=false;try{history.back()}catch(e){}}if(CONFIRM_RESOLVER){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;resolve(false)}};
+function paintSheet(h){$('#sheet').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" onclick="sheetBack()">← 返回</button></div>`+h}
+const openSheet=(h,replace=false)=>{const wrap=$('#wrap'),sheet=$('#sheet');if(wrap.style.display==='flex'&&!replace&&sheet.innerHTML)SHEET_STACK.push(sheet.innerHTML);paintSheet(h);wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
+function sheetBack(fromHistory=false){if(CONFIRM_RESOLVER){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;resolve(false)}if(SHEET_STACK.length){$('#sheet').innerHTML=SHEET_STACK.pop();$('#wrap').style.display='flex';if(fromHistory){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){}}return}closeSheet(fromHistory)}
+const closeSheet=(fromHistory=false)=>{SHEET_STACK=[];$('#wrap').style.display='none';if(SHEET_HISTORY){SHEET_HISTORY=false;if(!fromHistory)try{history.back()}catch(e){}}if(CONFIRM_RESOLVER){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;resolve(false)}};
 function confirmSheet(message,label='确认'){
   return new Promise(resolve=>{
     if(CONFIRM_RESOLVER)CONFIRM_RESOLVER(false);CONFIRM_RESOLVER=resolve;
     openSheet(`<h2 style="margin-top:0">请确认</h2><div class="warn">${esc(message)}</div><div class="row" style="margin-top:16px"><button class="btn ghost sp" onclick="finishConfirm(false)">取消</button><button class="btn sp" onclick="finishConfirm(true)">${esc(label)}</button></div>`)
   })
 }
-function finishConfirm(ok){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;closeSheet();resolve&&resolve(ok)}
+function finishConfirm(ok){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;sheetBack();resolve&&resolve(ok)}
 const go=v=>{if(!VIEWS.includes(v))v='home';view=v;try{LS.setItem('yunduo_view_'+ME,v)}catch(e){}closeSheet();render()};
 function applyAccent(){document.documentElement.dataset.accent=S.accent||'apple';document.documentElement.dataset.theme=S.theme||'soft'}
 function taskRow(t,conf){const goal=t.goalId?S.goals.find(g=>g.id===t.goalId):null;return `<div class="task ${t.done?'done':''}" onclick="taskDetail('${t.id}')" style="cursor:pointer"><button class="chk ${t.done?'on':''}" onclick="event.stopPropagation();toggle('${t.id}')">${t.done?'✓':''}</button><div class="sp"><div class="t">${esc(t.title)}</div><div class="mut">${t.s}-${t.e} <span class="tag">${CAT[t.cat]}</span>${goal?`<span class="tag">🎯 ${esc(goal.name)}</span>`:''}${t.pri==='high'?'<span class="tag h">高优先</span>':''}${conf.has(t.id)?'<span class="tag h">⚠ 冲突</span>':''}</div></div><button class="x" onclick="event.stopPropagation();delTask('${t.id}')">🗑</button></div>`}
@@ -238,14 +255,18 @@ function vStats(){
  const tot=S.tasks.length,allDone=S.tasks.filter(t=>t.done);
  const fc=firstConflict();
  const range=statRange==='yesterday'?1:statRange==='30'?30:7;
- const days=[];for(let i=range-1;i>=0;i--)days.push(addDays(TODAY,-i));
+ const days=statRange==='yesterday'?[addDays(TODAY,-1)]:(()=>{const result=[];for(let i=range-1;i>=0;i--)result.push(addDays(TODAY,-i));return result})();
  const rangeTasks=S.tasks.filter(t=>days.includes(t.date));
  const rangeDone=rangeTasks.filter(t=>t.done);
  const rate=rangeTasks.length?rangeDone.length/rangeTasks.length:0;
  const seg=`<div class="seg">${[['yesterday','昨天'],['7','近7天'],['30','近30天']].map(a=>`<button class="${statRange===a[0]?'on':''}" onclick="statRange='${a[0]}';render()">${a[1]}</button>`).join('')}</div>`;
- let h=`<h1>成长复盘</h1><div class="mut">只统计你的真实记录</div>`+seg;
+ let h=`<div class="row"><h1 class="sp">成长复盘</h1>${tip('统计只使用你的真实任务、完成情况和时间记录，不读取其它账号的数据。')}</div>`+seg;
  if(tot<3||allDone.length<1){
   h+=`<div class="card empty">📭 数据不足：至少需要 3 个任务且完成过 1 个，才会生成统计。<br><span class="mut">先去「计划」添加任务。</span></div>`;
+ }else if(!rangeTasks.length){
+  h+=`<div class="card empty">📭 ${statRange==='yesterday'?'昨天':'该时间段'}没有任务记录。</div>`;
+ }else if(range===1){
+  h+=`<div class="card"><div class="row"><b class="sp">昨日完成率</b><span class="tag">${Math.round(rate*100)}%</span></div><div class="bar" style="margin-top:10px"><i style="width:${rate*100}%"></i></div><div class="mut" style="margin-top:8px">完成 ${rangeDone.length} / ${rangeTasks.length} 项任务</div></div>`;
  }else{
   const n=days.length,barW=n>14?6:20,gap=n>14?4:8,chartW=n*(barW+gap)+20;
   let bars='';
@@ -254,11 +275,14 @@ function vStats(){
    bars+=`<rect x="${x}" y="${100-r*90}" width="${barW}" height="${Math.max(1,r*90)}" rx="4" fill="var(--pri)" opacity="${L.length?1:.2}"/>`;
    if(n<=7||i===0||i===n-1||i===Math.floor(n/2))bars+=`<text x="${x+barW/2}" y="116" text-anchor="middle" font-size="10" fill="var(--mut)">${d.slice(5)}</text>`;
   });
-  const cm={};rangeDone.forEach(t=>{cm[t.cat]=(cm[t.cat]||0)+tm(t.e)-tm(t.s)});const mx=Math.max(...Object.values(cm),1);
-  h+=`<div class="card"><b>${statRange==='yesterday'?'昨天':statRange==='30'?'近 30 天':'近 7 天'}完成率</b><div class="mut">${rangeDone.length} / ${rangeTasks.length} · ${Math.round(rate*100)}%</div><svg viewBox="0 0 ${chartW} 124" width="100%">${bars}</svg></div><div class="card"><b>各类活动时间（已完成任务）</b>${Object.keys(cm).map(k=>`<div style="margin-top:8px"><div class="row"><span class="sp">${CAT[k]}</span><span class="mut">${(cm[k]/60).toFixed(1)} 小时</span></div><div class="bar"><i style="width:${cm[k]/mx*100}%"></i></div></div>`).join('')||'<div class="mut">该时间段没有已完成任务</div>'}</div>`;
+  h+=`<div class="card"><b>${statRange==='30'?'近 30 天':'近 7 天'}完成率</b><div class="mut">${rangeDone.length} / ${rangeTasks.length} · ${Math.round(rate*100)}%</div><svg viewBox="0 0 ${chartW} 124" width="100%">${bars}</svg></div>`;
+  if(rangeDone.length){
+   const cm={};rangeDone.forEach(t=>{cm[t.cat]=(cm[t.cat]||0)+tm(t.e)-tm(t.s)});const mx=Math.max(...Object.values(cm),1);
+   h+=`<div class="card"><b>各类活动时间</b>${Object.keys(cm).map(k=>`<div style="margin-top:8px"><div class="row"><span class="sp">${CAT[k]}</span><span class="mut">${(cm[k]/60).toFixed(1)} 小时</span></div><div class="bar"><i style="width:${cm[k]/mx*100}%"></i></div></div>`).join('')}</div>`;
+  }
  }
- h+=vizCards();h+=aiCard();h+=`<div class="card soft"><div class="mut">💡 优化建议 · 规则分析（非 AI）</div>${fc?`<div>${dlabel(fc.d)} 有时间冲突。</div><button class="btn sm" style="margin-top:8px" onclick="showFix('${fc.d}')">查看调整前后对比</button>`:'<div>暂未发现冲突或过满的安排。</div>'}</div>
- <h2>今日复盘</h2><div class="card">${[['done','今日完成情况'],['block','遇到的问题卡点'],['plan','明日优化调整方案']].map(a=>`<label>${a[1]}</label><textarea rows="4" oninput="rv('${a[0]}',this.value)">${esc((S.review[TODAY]||{})[a[0]]||'')}</textarea>`).join('')}</div>`;
+ h+=vizCards();h+=aiCard();if(fc)h+=`<div class="card soft"><div class="mut">💡 时间冲突</div><div>${dlabel(fc.d)} 有 ${fc.c.length} 处冲突。</div><button class="btn sm" style="margin-top:8px" onclick="showFix('${fc.d}')">查看调整前后对比</button></div>`;
+ h+=`<h2>今日复盘</h2><div class="card">${[['done','今日完成情况'],['block','遇到的问题卡点'],['plan','明日优化调整方案']].map(a=>`<label>${a[1]}</label><textarea rows="4" oninput="rv('${a[0]}',this.value)">${esc((S.review[TODAY]||{})[a[0]]||'')}</textarea>`).join('')}</div>`;
  return h}
 function rv(k,v){(S.review[TODAY]=S.review[TODAY]||{})[k]=v;save()}
 async function writeInsightToReview(){if(!AIINS)return;const r=S.review[TODAY]=S.review[TODAY]||{};if((r.done||r.block||r.plan)&&!await confirmSheet('将用 AI 分析覆盖今日复盘的三个字段，继续？','覆盖写入'))return;const findings=(AIINS.findings||[]).map(f=>'· '+f.title+'：'+f.detail).join('\n');r.done='AI 解读：'+(AIINS.summary||'');r.block=findings||'暂无明显卡点';r.plan=AIINS.suggestion||'保持当前节奏，优先完成最重要的一项。';delete r.ai;save();render();toast('已写入今日复盘')}
@@ -350,7 +374,7 @@ async function runAdjust(){
   const r=await api('/api/ai/adjust',{method:'POST',body:JSON.stringify({input:{goals,next7days:plan,last7days:days}})});
   spend(2,'AI 计划调整');
   LAST_ADJUST_TEXT='【计划调整】'+(r.summary||'')+((r.changes||[]).length?'\n'+r.changes.map(c=>'· '+c.title+'：'+c.detail).join('\n'):'')+((r.suggestions||[]).length?'\n建议：'+r.suggestions.join('；'):'');
-  AIM.push({r:'ai',t:LAST_ADJUST_TEXT.slice(0,600)});
+  AIM.push({r:'ai',t:LAST_ADJUST_TEXT,kind:'adjust',data:{summary:r.summary||'',changes:Array.isArray(r.changes)?r.changes:[],suggestions:Array.isArray(r.suggestions)?r.suggestions:[]}});
   if($('#aip').style.display==='flex')drawAI();
   o.innerHTML=`<div class="card soft" style="margin-top:10px"><b>总体判断</b><div style="margin-top:6px">${esc(r.summary||'')}</div></div>`+((r.changes||[]).map(c=>`<div class="card" style="margin-top:8px"><b>${esc(c.title||'')}</b><div class="mut" style="margin-top:4px">${esc(c.detail||'')}</div></div>`).join(''))+((r.suggestions||[]).length?`<div class="card" style="margin-top:8px"><b>建议</b><div class="mut">${(r.suggestions||[]).map(esc).join('；')}</div></div>`:'');
   if(run)run.style.display='none';
@@ -381,7 +405,14 @@ async function clearData(){if(!await confirmSheet('清空本机和服务端的�
 let AIM=[{r:'ai',t:'我是云序助手。告诉我目标或想安排的事，我会给出草案，你确认后才会写入日程。'}],aiBusy=false;
 function toggleAI(){const p=$('#aip');if(p.style.display==='flex'){p.style.display='none';return}p.style.display='flex';drawAI()}
 function draftHtml(m,i){if(!m.d||!m.d.length)return '';return m.d.map(t=>`<div class="card soft" style="margin:6px 0 0;padding:10px"><b>${esc(t.title)}</b><div class="mut">${dlabel(t.date)} ${t.s}-${t.e}<br>${esc(t.why)}${t.note?'<br><span style="color:var(--warn)">'+t.note+'</span>':''}</div></div>`).join('')+(m.added?'<div class="mut" style="margin-top:6px">✓ 已加入日程</div>':`<button class="btn sm" style="margin-top:6px" onclick="addAIDraft(${i})">确认加入日程</button>`)}
-function drawAI(){$('#aip').innerHTML=`<div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><b class="sp">✨ 云序助手 <span class="tag">AI</span></b><span class="mut">积分 ${S.pts}</span><button class="x" onclick="toggleAI()">✕</button></div><div id="aim" style="flex:1;overflow:auto;padding:10px 14px">${AIM.map((m,i)=>m.r==='me'?`<div style="text-align:right;margin:8px 0"><span style="display:inline-block;background:var(--pri);color:var(--on-pri);border-radius:16px;padding:7px 12px;max-width:85%;text-align:left">${esc(m.t)}</span></div>`:`<div style="margin:8px 0"><div style="display:inline-block;background:color-mix(in srgb,var(--pri) 12%,var(--card));border-radius:16px;padding:7px 12px;max-width:92%;white-space:pre-wrap">${esc(m.t)}</div>${draftHtml(m,i)}</div>`).join('')}${aiBusy?'<div class="mut">思考中…</div>':''}</div><div style="padding:4px 14px"><button class="btn ghost sm" onclick="sendAI('帮我安排明天的复习')">安排明天</button> <button class="btn ghost sm" onclick="sendAI('分析我这周的安排是否合理')">分析本周</button></div><div class="row" style="padding:6px 14px 12px"><input id="ai-in" placeholder="想安排什么？" onkeydown="if(event.key==='Enter')sendAI()"><button class="btn sm" onclick="sendAI()">发送</button></div>`;const a=$('#aim');a.scrollTop=a.scrollHeight}
+function aiMessageHtml(m){
+ if(m.kind==='adjust'){
+  const d=m.data||{},changes=Array.isArray(d.changes)?d.changes:[],suggestions=Array.isArray(d.suggestions)?d.suggestions:[];
+  return `<div class="assistant-adjust"><div class="assistant-adjust-head">计划调整</div>${d.summary?`<div class="assistant-adjust-item"><b>总体判断</b><div class="mut" style="margin-top:3px">${esc(d.summary)}</div></div>`:''}${changes.map(c=>`<div class="assistant-adjust-item"><b>${esc(c.title||'调整项')}</b><div class="mut" style="margin-top:3px">${esc(c.detail||'')}</div></div>`).join('')}${suggestions.length?`<div class="assistant-adjust-item"><b>建议</b><div class="mut" style="margin-top:3px">${suggestions.map(esc).join('；')}</div></div>`:''}</div>`
+ }
+ return `<div style="display:inline-block;background:color-mix(in srgb,var(--pri) 12%,var(--card));border-radius:16px;padding:7px 12px;max-width:92%;white-space:pre-wrap">${esc(m.t)}</div>`
+}
+function drawAI(){$('#aip').innerHTML=`<div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)"><b class="sp">✨ 云序助手 <span class="tag">AI</span></b><span class="mut">积分 ${S.pts}</span><button class="x" onclick="toggleAI()">✕</button></div><div id="aim" style="flex:1;overflow:auto;padding:10px 14px">${AIM.map((m,i)=>m.r==='me'?`<div style="text-align:right;margin:8px 0"><span style="display:inline-block;background:var(--pri);color:var(--on-pri);border-radius:16px;padding:7px 12px;max-width:85%;text-align:left">${esc(m.t)}</span></div>`:`<div style="margin:8px 0">${aiMessageHtml(m)}${draftHtml(m,i)}</div>`).join('')}${aiBusy?'<div class="mut">思考中…</div>':''}</div><div style="padding:4px 14px"><button class="btn ghost sm" onclick="sendAI('帮我安排明天的复习')">安排明天</button> <button class="btn ghost sm" onclick="sendAI('帮我分析这周的安排是否合理')">分析本周</button></div><div class="row" style="padding:6px 14px 12px"><input id="ai-in" placeholder="想安排什么？" onkeydown="if(event.key==='Enter')sendAI()"><button class="btn sm" onclick="sendAI()">发送</button></div>`;const a=$('#aim');a.scrollTop=a.scrollHeight}
 function fixAITask(x,taken){
  if(!x||typeof x.title!=='string'||!x.title.trim())return null;
  const re=/^([01]\d|2[0-3]):[0-5]\d$/;
@@ -407,7 +438,7 @@ async function sendAI(txt){txt=(txt||$('#ai-in').value||'').trim();if(!txt||aiBu
  aiBusy=false;drawAI()}
 function addAIDraft(i){const m=AIM[i];if(!m||m.added)return;m.d.forEach(t=>{const c=Object.assign({},t);delete c.why;delete c.note;S.tasks.push(c)});m.added=true;save();drawAI();render();toast('已加入 '+m.d.length+' 项')}
 let AIINS=null,insBusy=false;
-function aiCard(){if(S.tasks.length<3||!S.tasks.some(t=>t.done))return '';return `<div class="card"><div class="row"><b class="sp">✨ AI 数据解读 <span class="tag">AI</span></b><button class="btn sm" onclick="runInsight()">${AIINS?'重新解读':'解读我的数据'}</button></div><div id="ai-ins">${insHtml()}</div>${AIINS?'<button class="btn sm" style="margin-top:8px" onclick="writeInsightToReview()">写入今日复盘</button>':''}<div class="mut" style="margin-top:6px">只发送统计汇总，不含任务标题。内容由 AI 生成，可能有误，请以上方图表为准。</div></div>`}
+function aiCard(){if(S.tasks.length<3||!S.tasks.some(t=>t.done))return '';return `<div class="card"><div class="row"><b class="sp">✨ AI 数据解读 <span class="tag">AI</span></b><button class="btn sm" onclick="runInsight()">${AIINS?'重新解读':'解读我的数据'}</button></div><div id="ai-ins">${insHtml()}</div>${AIINS?'<button class="btn sm" style="margin-top:8px" onclick="writeInsightToReview()">写入今日复盘</button>':''}<div class="row" style="margin-top:6px"><div class="mut sp">AI 可能有误，请以图表为准。</div>${tip('只向 AI 发送完成率、时间分配和冲突等统计汇总，不发送任务标题。')}</div></div>`}
 function insHtml(){if(insBusy)return '<div class="mut" style="margin-top:8px">分析中…</div>';if(!AIINS)return '';return `<div style="margin-top:8px">${esc(AIINS.summary||'')}</div>`+(Array.isArray(AIINS.findings)?AIINS.findings:[]).slice(0,4).map(f=>`<div class="card soft" style="margin:8px 0 0"><b>${esc(f.title||'')}</b><div class="mut">${esc(f.detail||'')}</div></div>`).join('')+(AIINS.suggestion?`<div style="margin-top:8px">👉 ${esc(AIINS.suggestion)}</div>`:'')}
 async function runInsight(){if(insBusy)return;if(S.pts<2){AIINS={summary:'积分不足：AI 数据解读需要 2 积分。'};if($('#ai-ins'))$('#ai-ins').innerHTML=insHtml();return}insBusy=true;const box=()=>$('#ai-ins');if(box())box().innerHTML=insHtml();
  const days=[];for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),L=S.tasks.filter(t=>t.date===d);days.push({date:d,total:L.length,done:L.filter(t=>t.done).length})}
@@ -476,8 +507,28 @@ async function renderAdmin(){$('#nav').innerHTML='';$('#main').innerHTML=loading
  const cfgText=AI_CFG.source==='environment'?'环境变量已配置':AI_CFG.configured?'中转服务已配置':'未配置';
  const actionNames={grant_points:'发放积分',disable_user:'禁用用户',enable_user:'启用用户',delete_user:'删除用户',ai_config_update:'更新 AI 配置'};
  const logRows=(ADMIN_LOGS||[]).map(l=>`<div class="task" style="align-items:flex-start"><div class="sp"><b>${esc(actionNames[l.action]||l.action)}</b> <span class="tag">${esc(l.admin_username)}</span><div class="mut">${esc(l.target||'-')} · ${fmtServerTime(l.created_at)}</div>${l.details?`<div class="mut">${esc(l.details)}</div>`:''}</div></div>`).join('');
- const pointRows=(ADMIN_POINT_LOGS||[]).map(l=>`<div class="task"><div class="sp"><b style="color:${l.amount>0?'var(--pri-ink)':'var(--warn)'}">${l.amount>0?'+':''}${l.amount}</b> <span class="tag">${esc(l.username)}</span><div class="mut">${esc(l.reason||'积分变动')} · ${fmtServerTime(l.created_at)}</div></div></div>`).join('');
+ const pointRows=adminPointSectionInner();
  $('#main').innerHTML=`<div class='row'><h1 class='sp'>管理后台 <span class='tag'>管理员</span></h1><button class='btn ghost sm' onclick=logout()>退出</button></div><div class='card'><div class='row'><b class='sp'>AI 服务配置</b><span class='tag ${AI_CFG.configured?'':'h'}'>${cfgText}</span></div><div class='row'><div class='mut sp'>后端中转，浏览器不读取 Key。</div>${tip('DeepSeek Key 保存在运行后端的电脑 D1 中，通过中转供所有用户使用。普通用户不会收到密钥，修改配置会写入管理员操作日志。')}</div><label>API Key</label><input id='k-k' type='password' autocomplete='new-password' placeholder='${AI_CFG.configured?'已配置；留空表示不修改':'sk-...'}'><label>模型</label><input id='k-m' value='${esc(AI_CFG.model||'deepseek-chat')}'><div class='row' style='margin-top:10px'><button class='btn sm' onclick=saveKey()>保存到服务器</button><button class='btn ghost sm' onclick=clearKey()>清除中转 Key</button></div>${AI_CFG.updatedAt?`<div class='mut' style='margin-top:8px'>最近更新：${fmtServerTime(AI_CFG.updatedAt)}${AI_CFG.updatedBy?' · '+esc(AI_CFG.updatedBy):''}</div>`:''}</div><div class='grid'><div class='card'><b>${U.length}</b><div class='mut'>注册用户</div></div><div class='card'><b>${P}</b><div class='mut'>积分总数</div></div></div><h2>用户管理</h2>`+(rows||`<div class='empty'>暂无注册用户</div>`)+`<h2>积分明细</h2><div class="card">${pointRows||'<div class="empty">暂无积分流水</div>'}</div><h2>管理员操作日志</h2><div class="card">${logRows||'<div class="empty">暂无管理员操作记录</div>'}</div>`;}
+function adminPointRowsInner(){
+ const logs=(ADMIN_POINT_LOGS||[]).filter(log=>{
+  if(ADMIN_POINT_USER!=='all'&&log.username!==ADMIN_POINT_USER)return false;
+  const date=fmtServerDate(log.created_at);
+  if(ADMIN_POINT_RANGE==='today')return date===TODAY;
+  if(ADMIN_POINT_RANGE==='all')return true;
+  const days=ADMIN_POINT_RANGE==='30'?30:7;
+  return date!=='-'&&date>=addDays(TODAY,-(days-1));
+ });
+ if(!logs.length)return '<div class="empty">当前筛选条件下没有积分记录</div>';
+ const groups={};logs.forEach(log=>{const date=fmtServerDate(log.created_at);(groups[date]=groups[date]||[]).push(log)});
+ return Object.keys(groups).sort().reverse().map(date=>`<div class="admin-point-date">${date==='-'?'未知日期':dlabel(date)} · ${groups[date].length} 条</div>`+groups[date].map(log=>`<div class="task"><div class="sp"><b style="color:${log.amount>0?'var(--pri-ink)':'var(--warn)'}">${log.amount>0?'+':''}${log.amount}</b> <span class="tag">${esc(log.username)}</span><div class="mut">${esc(log.reason||'积分变动')} · ${fmtServerTime(log.created_at).slice(11)}</div></div></div>`).join('')).join('');
+}
+function adminPointSectionInner(){
+ const users=[...new Set((ADMIN_POINT_LOGS||[]).map(log=>log.username).filter(Boolean))].sort();
+ if(ADMIN_POINT_USER!=='all'&&!users.includes(ADMIN_POINT_USER))ADMIN_POINT_USER='all';
+ const ranges=[['today','今天'],['7','近7天'],['30','近30天'],['all','全部']];
+ return `<div class="row"><label class="sp" style="margin:0">用户</label><select id="admin-point-user" onchange="setAdminPointFilter('user',this.value)" style="max-width:150px"><option value="all">全部用户</option>${users.map(name=>`<option value="${esc(name)}" ${ADMIN_POINT_USER===name?'selected':''}>${esc(name)}</option>`).join('')}</select></div><div class="seg" style="margin-top:10px">${ranges.map(item=>`<button class="${ADMIN_POINT_RANGE===item[0]?'on':''}" onclick="setAdminPointFilter('range','${item[0]}')">${item[1]}</button>`).join('')}</div><div id="admin-point-logs">${adminPointRowsInner()}</div>`;
+}
+function setAdminPointFilter(kind,value){if(kind==='user')ADMIN_POINT_USER=value||'all';else ADMIN_POINT_RANGE=['today','7','30','all'].includes(value)?value:'7';const logs=$('#admin-point-logs'),select=$('#admin-point-user');if(logs)logs.innerHTML=adminPointRowsInner();document.querySelectorAll('#main .seg button').forEach(button=>{const label=button.textContent;const active=(ADMIN_POINT_RANGE==='today'&&label==='今天')||(ADMIN_POINT_RANGE==='7'&&label==='近7天')||(ADMIN_POINT_RANGE==='30'&&label==='近30天')||(ADMIN_POINT_RANGE==='all'&&label==='全部');if(button.closest('#main')&&['今天','近7天','近30天','全部'].includes(label))button.classList.toggle('on',active)});if(select)select.value=ADMIN_POINT_USER}
 async function saveKey(){if(ROLE!=='admin')return;const k=$('#k-k').value.trim(),m=$('#k-m').value.trim()||'deepseek-chat';if(k&&!/^sk-[\w-]{10,}$/.test(k))return toast('密钥格式不对');try{AI_CFG=await api('/api/admin/ai-config',{method:'PUT',body:JSON.stringify({apiKey:k,model:m})});renderAdmin();toast('已保存到中转服务器')}catch(e){toast(e.message||'保存失败')}}
 async function clearKey(){if(ROLE!=='admin'||!await confirmSheet('清除中转服务器中的 DeepSeek Key？','清除 Key'))return;try{AI_CFG=await api('/api/admin/ai-config',{method:'PUT',body:JSON.stringify({clear:true,model:AI_CFG.model})});renderAdmin();toast('已清除中转 Key')}catch(e){toast(e.message||'清除失败')}}
 async function toggleUser(name,current){const disabled=!Number(current);try{await api('/api/admin/users/'+encodeURIComponent(name),{method:'POST',body:JSON.stringify({disabled})});toast(disabled?'已禁用 '+name:'已启用 '+name);renderAdmin()}catch(e){toast(e.message||'操作失败')}}
@@ -632,7 +683,7 @@ const BOOK_RECOMMENDATIONS=[
 ];
 let BOOK_PICK=new Set(),BOOK_CAT='学习方法',BOOK_FILTER='全部',BOOK_MODE='recommend',BOOK_VIBRATE_LAST=0;
 function kIdx(a){return new Date(TODAY+'T00:00:00').getDate()%a.length}
-function knowledgeSheet(tab){tab=tab||'en';const seg=`<div class="seg"><button class="${tab==='en'?'on':''}" onclick="knowledgeSheet('en')">英文</button><button class="${tab==='vis'?'on':''}" onclick="knowledgeSheet('vis')">视觉</button><button class="${tab==='read'?'on':''}" onclick="knowledgeSheet('read')">阅读</button></div>`;openSheet(`<h2 style="margin-top:0">知识积累</h2>`+seg+kBody(tab))}
+function knowledgeSheet(tab,replace=true){tab=tab||'en';const seg=`<div class="seg"><button class="${tab==='en'?'on':''}" onclick="knowledgeSheet('en')">英文</button><button class="${tab==='vis'?'on':''}" onclick="knowledgeSheet('vis')">视觉</button><button class="${tab==='read'?'on':''}" onclick="knowledgeSheet('read')">阅读</button></div>`;openSheet(`<h2 style="margin-top:0">知识积累</h2>`+seg+kBody(tab),replace)}
 function kBody(tab){if(tab==='vis')return kVis();if(tab==='read')return kRead();return kEn()}
 function kEn(){const s=K_SENT[kIdx(K_SENT)],w=K_WORD[kIdx(K_WORD)],r=K_READ[kIdx(K_READ)],p=K_PROMPT[kIdx(K_PROMPT)],done=S.knowledge.doneDate===TODAY;
  return `<div class="card soft"><div class="mut">每日一句</div><b>${esc(s.en)}</b><div class="mut">${esc(s.zh)}</div></div><div class="card"><b>每日单词</b><div>${esc(w.w)} <span class="mut">${esc(w.p)}</span></div><div class="mut">${esc(w.m)}</div></div><div class="card"><b>每日阅读</b><div class="mut">${esc(r.title)}</div><div style="margin-top:6px">${esc(r.text)}</div></div><div class="card"><b>写作提示</b><div class="mut">${esc(p)}</div></div><button class="btn" style="width:100%" ${done?'disabled':''} onclick="kDone()">${done?'今日已完成 ✓':'完成今日学习 +1 积分'}</button>`}
@@ -693,13 +744,13 @@ function addPickedBooks(){
   const fresh=picked.filter(item=>!existing.has(item.title));
   if(!fresh.length)return toast('所选书籍已在书架中');
   S.knowledge.books=S.knowledge.books||[];fresh.forEach(item=>S.knowledge.books.push({id:uid(),title:item.title,total:item.total,progress:0,cat:item.cat}));
-  BOOK_PICK.clear();save();knowledgeSheet('read');toast('已加入 '+fresh.length+' 本书')
+  BOOK_PICK.clear();save();knowledgeSheet('read',true);toast('已加入 '+fresh.length+' 本书')
 }
 function addCustomBook(){
   const title=$('#book-title').value.trim(),total=Math.min(5000,Math.max(1,parseInt($('#book-pages').value,10)||200));
   if(!title)return toast('请输入书名');
   if((S.knowledge.books||[]).some(b=>b.title===title))return toast('这本书已在书架中');
-  S.knowledge.books=S.knowledge.books||[];S.knowledge.books.push({id:uid(),title:title.slice(0,60),total,progress:0,cat:'自定义'});save();BOOK_PICK.clear();knowledgeSheet('read');toast('已添加《'+title.slice(0,60)+'》')
+  S.knowledge.books=S.knowledge.books||[];S.knowledge.books.push({id:uid(),title:title.slice(0,60),total,progress:0,cat:'自定义'});save();BOOK_PICK.clear();knowledgeSheet('read',true);toast('已添加《'+title.slice(0,60)+'》')
 }
 function bookVibrate(){if(!navigator.vibrate)return;const now=Date.now();if(now-BOOK_VIBRATE_LAST<80)return;BOOK_VIBRATE_LAST=now;navigator.vibrate(8)}
 function setBook(id,v,source){
@@ -714,23 +765,23 @@ function setBook(id,v,source){
   if(source==='number'&&page&&Number(page.value)!==progress)page.value=progress;
   save()
 }
-function bookDetail(id){const b=S.knowledge.books.find(x=>x.id===id);if(!b)return;const cats=[...new Set([...BOOK_RECOMMENDATIONS.map(g=>g.name),'自定义'])],tags=bookTags(b);openSheet(`<h2 style="margin-top:0">${esc(b.title)}</h2><label>分类</label><select id="bd-cat">${cats.map(c=>`<option ${b.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select><label>标签（用逗号分隔）</label><input id="bd-tags" maxlength="120" value="${esc(tags.join('，'))}" placeholder="例如：认知，成长"><label>阅读笔记</label><textarea id="bd-note" rows="7" maxlength="2000" placeholder="记录摘录、想法或行动项">${esc(b.note||'')}</textarea><div class="row" style="margin-top:14px"><button class="btn ghost sp" onclick="knowledgeSheet('read')">取消</button><button class="btn sp" onclick="saveBookDetail('${id}')">保存详情</button></div>`)}
-function saveBookDetail(id){const b=S.knowledge.books.find(x=>x.id===id);if(!b)return;b.cat=$('#bd-cat').value;b.tags=[...new Set($('#bd-tags').value.split(/[,，、]/).map(x=>x.trim()).filter(Boolean))].slice(0,10);b.note=$('#bd-note').value.trim().slice(0,2000);save();BOOK_FILTER='全部';knowledgeSheet('read');toast('书籍详情已保存')}
-async function delBook(id){const b=S.knowledge.books.find(x=>x.id===id);if(!b||!await confirmSheet('从书架删除《'+b.title+'》？','删除书籍'))return;S.knowledge.books=S.knowledge.books.filter(x=>x.id!==id);save();knowledgeSheet('read')}
+function bookDetail(id){const b=S.knowledge.books.find(x=>x.id===id);if(!b)return;const cats=[...new Set([...BOOK_RECOMMENDATIONS.map(g=>g.name),'自定义'])],tags=bookTags(b);openSheet(`<h2 style="margin-top:0">${esc(b.title)}</h2><label>分类</label><select id="bd-cat">${cats.map(c=>`<option ${b.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select><label>标签（用逗号分隔）</label><input id="bd-tags" maxlength="120" value="${esc(tags.join('，'))}" placeholder="例如：认知，成长"><label>阅读笔记</label><textarea id="bd-note" rows="7" maxlength="2000" placeholder="记录摘录、想法或行动项">${esc(b.note||'')}</textarea><div class="row" style="margin-top:14px"><button class="btn ghost sp" onclick="knowledgeSheet('read',true)">取消</button><button class="btn sp" onclick="saveBookDetail('${id}')">保存详情</button></div>`)}
+function saveBookDetail(id){const b=S.knowledge.books.find(x=>x.id===id);if(!b)return;b.cat=$('#bd-cat').value;b.tags=[...new Set($('#bd-tags').value.split(/[,，、]/).map(x=>x.trim()).filter(Boolean))].slice(0,10);b.note=$('#bd-note').value.trim().slice(0,2000);save();BOOK_FILTER='全部';knowledgeSheet('read',true);toast('书籍详情已保存')}
+function delBook(id){const books=S.knowledge.books||[],index=books.findIndex(x=>x.id===id),b=books[index];if(!b)return;S.knowledge.books=books.filter(x=>x.id!==id);save();knowledgeSheet('read',true);showUndo('已删除《'+b.title+'》',()=>{S.knowledge.books=S.knowledge.books||[];S.knowledge.books.splice(Math.min(index,S.knowledge.books.length),0,b);save();if($('#wrap').style.display==='flex')knowledgeSheet('read',true);else render();toast('已恢复《'+b.title+'》')},5000)}
 async function kReadDone(){
   if(S.knowledge.readDate===TODAY)return toast('今日已经阅读打卡');
   const result=await addPts(1,'阅读打卡',true);
   if(result.ok){
-    S.knowledge.readDate=TODAY;save();knowledgeSheet('read');toast('阅读打卡成功 +'+result.granted+' 积分，当前 '+result.points+' 分');
+    S.knowledge.readDate=TODAY;save();knowledgeSheet('read',true);toast('阅读打卡成功 +'+result.granted+' 积分，当前 '+result.points+' 分');
   }else if(result.cap){
-    S.knowledge.readDate=TODAY;save();knowledgeSheet('read');toast('阅读已打卡；今日成长积分已达 10 分上限');
+    S.knowledge.readDate=TODAY;save();knowledgeSheet('read',true);toast('阅读已打卡；今日成长积分已达 10 分上限');
   }else{
-    knowledgeSheet('read');toast(result.message||'阅读打卡失败，请重试');
+    knowledgeSheet('read',true);toast(result.message||'阅读打卡失败，请重试');
   }
 }
 /* ---- 工作区云同步 ---- */
-let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0,WS_CONFLICT=false,PENDING_CONFLICT=null,WS_NEW=false,OFFLINE_MODE=!navigator.onLine,SYNC_RETRY_TIMER=null,SYNC_FAILURES=0;
-function setSyncState(t){const el=$('#sync-state');if(el)el.textContent=t||''}
+let WS_REV=0,WS_TIMER=null,WS_BUSY=false,WS_DIRTY=false,WS_UID=0,WS_CONFLICT=false,PENDING_CONFLICT=null,WS_NEW=false,OFFLINE_MODE=!navigator.onLine,SYNC_RETRY_TIMER=null,SYNC_FAILURES=0,SYNC_STATE_TIMER=null;
+function setSyncState(t){const el=$('#sync-state');if(!el)return;clearTimeout(SYNC_STATE_TIMER);el.textContent=t||'';if(t==='云端已同步')SYNC_STATE_TIMER=setTimeout(()=>{if(el.textContent===t)el.textContent=''},2500)}
 function backupLocal(name){try{LS.setItem('yunduo_backup_'+name+'_'+Date.now(),JSON.stringify(S))}catch(e){}}
 function scheduleSync(){if(WS_CONFLICT||ROLE!=='user'||!TOKEN)return;if(PENDING_CONFLICT&&PENDING_CONFLICT.autoApplied){PENDING_CONFLICT=null;setSyncState('云端已同步');hideToast()}if(OFFLINE_MODE){setSyncState('离线 · 修改已保存在本机');return}if(WS_TIMER)clearTimeout(WS_TIMER);WS_TIMER=setTimeout(()=>{WS_TIMER=null;syncWorkspace()},800)}
 function snapshotData(){const d={...S};delete d.pts;delete d.ptlog;delete d.aiUse;return d}
@@ -780,7 +831,7 @@ function autoLoadCloud(cloud,token,uid){
   applyCloud(cloud);
   WS_REV=Number(cloud.rev)||0;WS_CONFLICT=false;
   saveLocal();closeSheet();render();setSyncState('云端已同步 · 点击查看或撤销');
-  toastAction('已自动加载云端数据',[{label:'查看',onClick:()=>{if(PENDING_CONFLICT?.autoApplied)openConflictSheet(cloud,token,uid,local)}},{label:'撤销',onClick:undoAutoCloud}],10000);
+  toastAction('已自动加载云端数据',[{label:'查看',onClick:()=>{if(PENDING_CONFLICT?.autoApplied)openConflictSheet(cloud,token,uid,local)}},{label:'撤销',onClick:undoAutoCloud}],4000);
 }
 function openConflictSheet(cloud,token,uid,localSnapshot){
   const local=cloneWorkspace(localSnapshot||PENDING_CONFLICT?.local||S);
@@ -865,7 +916,7 @@ function ensureWardrobe(){
   save()
 }
 function restoreWardrobe(){S.wardrobe=PRESET_WARDROBE.map(x=>({id:uid(),...x}));save();outfitSheet();toast('已恢复预设衣橱')}
-window.addEventListener('popstate',()=>{if($('#wrap').style.display==='flex'){$('#wrap').style.display='none';SHEET_HISTORY=false;if(CONFIRM_RESOLVER){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;resolve(false)}}});
+window.addEventListener('popstate',()=>{if($('#wrap').style.display==='flex')sheetBack(true)});
 function showFatal(error){
   console.error('页面启动失败:',error);
   const splash=$('#splash');
