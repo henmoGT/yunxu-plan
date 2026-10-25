@@ -98,7 +98,15 @@ async function captureScreenshot(name) {
 
 async function fetchJson(url, init) {
   const response = await fetch(url, init)
-  const data = await response.json()
+  const text = await response.text()
+  let data
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new Error(
+      `Expected JSON from ${url}, received HTTP ${response.status}: ${text.slice(0, 300)}`,
+    )
+  }
   return { response, data }
 }
 
@@ -331,11 +339,25 @@ async function main() {
       await doLogin();
       if (!TOKEN) return { ok: false, body: document.body.innerText.slice(0, 300) };
       document.querySelector('#splash').style.display = 'none';
-      return { ok: true, role: ROLE, name: ME, token: TOKEN, width: innerWidth };
+      const activeToken = TOKEN;
+      TOKEN = '';
+      const cookieUser = await api('/api/me');
+      TOKEN = activeToken;
+      return {
+        ok: true,
+        role: ROLE,
+        name: ME,
+        token: TOKEN,
+        width: innerWidth,
+        cookieAuth: cookieUser.user?.username === ME,
+        tokenStored: localStorage.getItem('yunduo_token') !== null
+      };
     })()
   `)
   assert(registration.ok, `浏览器注册失败：${registration.body}`)
   assert(registration.width === 390, '移动端视口没有生效')
+  assert(registration.cookieAuth, '登录 Cookie 会话不可用')
+  assert(!registration.tokenStored, '浏览器仍然把 Token 写入 localStorage')
   console.log('✓ 移动端注册登录')
 
   const toastCheck = await client.evaluate(`
@@ -647,7 +669,6 @@ async function main() {
   const adjustActions = await client.evaluate(`
     (async () => {
       const originalApi = api;
-      const originalSpend = spend;
       const originalPoints = S.pts;
       const originalAiLength = AIM.length;
       S.pts = 20;
@@ -656,7 +677,6 @@ async function main() {
         changes: [{ title: '减少晚间任务', detail: '每天保留一个核心任务。' }],
         suggestions: ['优先完成高优先级任务']
       });
-      spend = () => true;
       planSheet('adjust');
       await runAdjust();
       const result = {
@@ -672,7 +692,6 @@ async function main() {
         closeSheet();
         document.querySelector('#aip').style.display = 'none';
         api = originalApi;
-        spend = originalSpend;
         S.pts = originalPoints;
         AIM.length = originalAiLength;
         go('home');
@@ -1140,12 +1159,38 @@ async function main() {
   await delay(600)
   console.log('✓ 离线外壳与现有会话恢复')
 
-  const admin = await client.evaluate(`
+  const bulkSuffix = Date.now().toString(36).slice(-4);
+  const bulkUsers = [`bulk_${bulkSuffix}_1`, `bulk_${bulkSuffix}_2`];
+  for (const [index, name] of bulkUsers.entries()) {
+    const created = await fetchJson(`http://127.0.0.1:${port}/api/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': `203.0.113.${20 + index}`,
+      },
+      body: JSON.stringify({ username: name, password: 'BulkPass-123' }),
+    });
+    assert(created.response.ok, `批量删除测试用户创建失败：${name}`);
+  }
+
+  await client.evaluate(`
     (async () => {
       await logout();
       lm = 'admin';
       reg = false;
       loginUI();
+      return true;
+    })()
+  `)
+  await waitFor(
+    async () =>
+      (await client.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#l-u')",
+      )) === true,
+    5000,
+  )
+  const admin = await client.evaluate(`
+    (async () => {
       document.querySelector('#l-u').value = ${JSON.stringify(username)};
       document.querySelector('#l-p').value = ${JSON.stringify(password)};
       await doLogin();
@@ -1158,6 +1203,13 @@ async function main() {
       setAdminPointFilter('user', filterUser);
       setAdminPointFilter('range', 'all');
       const pointText = document.querySelector('#admin-point-logs')?.innerText || '';
+      ADMIN_SELECTED_USERS = new Set(${JSON.stringify(bulkUsers)});
+      const deletion = batchDeleteUsers();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      finishConfirm(true);
+      await deletion;
+      await new Promise(resolve => setTimeout(resolve, 400));
+      const usersAfterDelete = await api('/api/admin/users');
       return {
         role: ROLE,
         configured: AI_CFG.configured,
@@ -1167,6 +1219,9 @@ async function main() {
           document.querySelectorAll('#main .seg button').length >= 4,
         pointFiltered: filterUser === 'all' || pointText.includes(filterUser),
         pointGrouped: Boolean(document.querySelector('.admin-point-date')),
+        bulkDeleted: ${JSON.stringify(bulkUsers)}.every(
+          name => !(usersAfterDelete.users || []).some(user => user.username === name),
+        ),
         mainText: document.querySelector('#main').innerText.slice(0, 600),
         leaked: document.body.innerText.includes('sk-e2e-browser'),
         token: TOKEN
@@ -1201,6 +1256,7 @@ async function main() {
       pointGrouped: admin.pointGrouped,
     })}`,
   )
+  assert(admin.bulkDeleted, '管理员批量删除用户失败')
 
   const logs = await fetchJson(`http://127.0.0.1:${port}/api/admin/logs`, {
     headers: { Authorization: `Bearer ${admin.token}` },

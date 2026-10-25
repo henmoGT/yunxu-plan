@@ -145,11 +145,23 @@ describe("administrator audit logs", () => {
     });
     expect(grant.status).toBe(200);
 
-    const pointLogs = await call("/api/admin/point-logs", {
+    await env.yunxu_db
+      .prepare(
+        `WITH RECURSIVE seq(x) AS (
+           SELECT 1 UNION ALL SELECT x + 1 FROM seq WHERE x < 150
+         )
+         INSERT INTO point_logs (user_id, amount, reason)
+         SELECT ?, 1, '批量流水测试' FROM seq`,
+      )
+      .bind(auditUserId)
+      .run();
+    const pointLogs = await call("/api/admin/point-logs?limit=1000", {
       token: ADMIN_TOKEN,
+      method: "GET",
     });
     expect(pointLogs.status).toBe(200);
     const pointData = await pointLogs.json();
+    expect(pointData.logs.length).toBeGreaterThan(100);
     expect(pointData.logs).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

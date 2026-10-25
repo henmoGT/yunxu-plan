@@ -88,27 +88,27 @@ describe("points daily cap", () => {
 
     const blocked = await call("/api/points/change", {
       method: "POST",
-      body: { amount: 2, reason: "习惯打卡" },
+      body: { amount: 1, reason: "习惯打卡" },
     });
     expect(blocked.status).toBe(400);
     const data = await blocked.json();
     expect(data.message).toContain("上限");
   });
 
-  it("still allows AI spending after the cap is reached", async () => {
+  it("rejects client-controlled AI point deductions", async () => {
     const response = await call("/api/points/change", {
       method: "POST",
       body: { amount: -2, reason: "AI 对话" },
     });
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(403);
     const data = await response.json();
-    expect(data.granted).toBe(-2);
+    expect(data.message).toContain("服务端");
   });
 
-  it("rejects overspending", async () => {
+  it("rejects forged reward amount and reason", async () => {
     const response = await call("/api/points/change", {
       method: "POST",
-      body: { amount: -100000, reason: "test" },
+      body: { amount: 100000, reason: "完成任务" },
     });
     expect(response.status).toBe(400);
   });

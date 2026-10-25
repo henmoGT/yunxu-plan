@@ -109,6 +109,7 @@ let TOKEN=LS.getItem('yunduo_token')||'';
 let AI_CFG={configured:false,source:'none',model:'deepseek-chat'};
 let ADMIN_LOGS=[];
 let ADMIN_POINT_LOGS=[];
+let ADMIN_SELECTED_USERS=new Set();
 let ADMIN_POINT_USER='all',ADMIN_POINT_RANGE='7';
 let PENDING_IMPORT=null;
 let UNDO_TOAST_TIMER=null;
@@ -372,7 +373,7 @@ async function runAdjust(){
  const days=[];for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),L=S.tasks.filter(t=>t.date===d);days.push({date:d,total:L.length,done:L.filter(t=>t.done).length})}
  try{
   const r=await api('/api/ai/adjust',{method:'POST',body:JSON.stringify({input:{goals,next7days:plan,last7days:days}})});
-  spend(2,'AI 计划调整');
+  if(typeof r.points==='number'){S.pts=r.points;saveLocal()}
   LAST_ADJUST_TEXT='【计划调整】'+(r.summary||'')+((r.changes||[]).length?'\n'+r.changes.map(c=>'· '+c.title+'：'+c.detail).join('\n'):'')+((r.suggestions||[]).length?'\n建议：'+r.suggestions.join('；'):'');
   AIM.push({r:'ai',t:LAST_ADJUST_TEXT,kind:'adjust',data:{summary:r.summary||'',changes:Array.isArray(r.changes)?r.changes:[],suggestions:Array.isArray(r.suggestions)?r.suggestions:[]}});
   if($('#aip').style.display==='flex')drawAI();
@@ -431,7 +432,7 @@ async function sendAI(txt){txt=(txt||$('#ai-in').value||'').trim();if(!txt||aiBu
  aiBusy=true;lastAI=Date.now();drawAI();
  const ctx={today:TODAY,weekday:'周'+WD[new Date().getDay()],next7days:[0,1,2,3,4,5,6].flatMap(i=>dayTasks(addDays(TODAY,i)).map(t=>({date:t.date,start:t.s,end:t.e,title:t.title,done:t.done})))};
  try{const r=await api('/api/ai/chat',{method:'POST',body:JSON.stringify({message:txt,context:ctx})});
-  u.n++;spend(1,'AI 对话');
+  u.n++;if(typeof r.points==='number'){S.pts=r.points;saveLocal()}
   if(r.in_scope!==true)AIM.push({r:'ai',t:'我只能帮你安排日程、拆解目标和解读完成情况，这个请求超出范围了。'});
   else{const taken=[],d=[];(Array.isArray(r.tasks)?r.tasks:[]).slice(0,6).forEach(x=>{const t=fixAITask(x,taken);if(t){taken.push(t);d.push(t)}});AIM.push({r:'ai',t:String(r.reply||'好的').slice(0,150),d})}}
  catch(e){AIM.push({r:'ai',t:e&&e.message?e.message:'AI 暂时不可用，请稍后再试（本次不扣积分）。'})}
@@ -444,7 +445,7 @@ async function runInsight(){if(insBusy)return;if(S.pts<2){AIINS={summary:'积分
  const days=[];for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),L=S.tasks.filter(t=>t.date===d);days.push({date:d,total:L.length,done:L.filter(t=>t.done).length})}
  const cm={};S.tasks.filter(t=>t.done).forEach(t=>{cm[CAT[t.cat]]=(cm[CAT[t.cat]]||0)+tm(t.e)-tm(t.s)});
  const fc=firstConflict(),pay={last7days:days,doneMinutesByCategory:cm,totalTasks:S.tasks.length,upcomingConflictDays:fc?[fc.d]:[]};
- try{const r=await api('/api/ai/analyze',{method:'POST',body:JSON.stringify({payload:pay})});AIINS={summary:r.summary||'',findings:r.findings||[],suggestion:r.suggestion||''};spend(2,'AI 数据解读')}catch(e){AIINS={summary:e&&e.message?e.message:'AI 数据解读暂时不可用，请稍后再试。'}}
+ try{const r=await api('/api/ai/analyze',{method:'POST',body:JSON.stringify({payload:pay})});AIINS={summary:r.summary||'',findings:r.findings||[],suggestion:r.suggestion||''};if(typeof r.points==='number'){S.pts=r.points;saveLocal()}}catch(e){AIINS={summary:e&&e.message?e.message:'AI 数据解读暂时不可用，请稍后再试。'}}
  insBusy=false;if(box())box().innerHTML=insHtml()}
 /* ---- 账号 / 积分 / 健康 / 穿搭 / 管理端 ---- */
 const users=()=>{try{return JSON.parse(LS.getItem('yunduo_users'))||[]}catch(e){return[]}},saveUsers=u=>{try{LS.setItem('yunduo_users',JSON.stringify(u))}catch(e){}};
@@ -478,7 +479,7 @@ async function doLogin(){const u=$('#l-u').value.trim(),p=$('#l-p').value,w=$('#
  if(lm==='admin'){try{const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});if(r.user&&r.user.role==='admin'){TOKEN=r.token||'';return enter(u,'admin',TOKEN,r.user.points)}}catch(e){}return err('管理员账号或密码不对')}
  if(reg){try{const r=await api('/api/register',{method:'POST',body:JSON.stringify({username:u,password:p})});TOKEN=r.token||'';return enter(r.user.username||u,'user',TOKEN,r.user.points)}catch(e){return err(e.message||'注册失败')}}
  try{const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});TOKEN=r.token||'';enter(r.user.username,r.user.role||'user',TOKEN,r.user.points)}catch(e){err(e.message||'账号或密码错误')}}
-async function enter(name,role,token,points,showSplash=true){ROLE=role;ME=name;if(token)TOKEN=token;try{LS.setItem('yunduo_token',TOKEN||'');LS.setItem('yunduo_session',role+':'+name)}catch(e){}$('#login').style.display='none';
+async function enter(name,role,token,points,showSplash=true){ROLE=role;ME=name;if(token)TOKEN=token;try{LS.removeItem('yunduo_token');LS.setItem('yunduo_session',role+':'+name)}catch(e){}$('#login').style.display='none';
  if(role==='admin'){$('#fab').style.display='none';$('#splash').style.display='none';return renderAdmin()}
  K='yunduo_u_'+name;loadS();if(typeof points==='number')S.pts=points;
  const savedView=LS.getItem('yunduo_view_'+name)||'home';view=VIEWS.includes(savedView)?savedView:'home';
@@ -499,11 +500,15 @@ async function logout(){
  try{LS.removeItem('yunduo_session');LS.removeItem('yunduo_token')}catch(e){}
  TOKEN='';ROLE=null;ME=null;setSyncState('');$('#aip').style.display='none';AIM.length=1;AIINS=null;$('#main').innerHTML='';$('#nav').innerHTML='';lm='user';loginUI()}
 async function boot(){$('#splash').style.display='flex';$('#splash').innerHTML='<div class="cloud">☁️</div><h2>正在连接云序计划…</h2>';let s='';try{s=LS.getItem('yunduo_session')||''}catch(e){}const i=s.indexOf(':'),role=s.slice(0,i),name=s.slice(i+1);TOKEN=LS.getItem('yunduo_token')||'';
- if(!TOKEN){$('#splash').style.display='none';return loginUI()}
- try{const r=await api('/api/me');if(r.user)return enter(name,r.user.role||'user',TOKEN,r.user.points,false)}catch(e){if(e.network&&name&&role==='user'){OFFLINE_MODE=true;return enter(name,'user',TOKEN,undefined,false)}}
+ try{const r=await api('/api/me');if(r.user)return enter(name||r.user.username,r.user.role||'user',TOKEN||'cookie-session',r.user.points,false)}catch(e){if(e.network&&name&&role==='user'){OFFLINE_MODE=true;return enter(name,'user',TOKEN||'cookie-session',undefined,false)}}
  $('#splash').style.display='none';loginUI()}
-async function renderAdmin(){$('#nav').innerHTML='';$('#main').innerHTML=loadingBlock('正在加载管理后台…');let U=[],P=0;try{const [r,c,l,pl]=await Promise.all([api('/api/admin/users'),api('/api/admin/ai-config'),api('/api/admin/logs?limit=30'),api('/api/admin/point-logs?limit=100')]);U=r.users||[];P=U.reduce((a,u)=>a+(u.points||0),0);AI_CFG=c||AI_CFG;ADMIN_LOGS=l.logs||[];ADMIN_POINT_LOGS=pl.logs||[]}catch(e){$('#main').innerHTML=`<div class='card'><div class='warn'>${esc(e.message||'加载失败')}</div><button class='btn sm' onclick='renderAdmin()'>重新加载</button></div>`;return}
- const rows=U.map(u=>`<div class='card'><div class='row'><b class='sp'>${esc(u.username)}${u.role==='admin'?" <span class='tag'>管理员</span>":''}${u.disabled?" <span class='tag h'>已禁用</span>":''}</b><span class='mut'>注册 ${fmtServerTime(u.created_at)}</span></div><div class='mut'>积分 ${u.points||0} · 最近登录 ${fmtServerTime(u.last_login)}</div><div class='row' style='margin-top:8px'><button class='btn ghost sm' data-i=${esc(u.username)} onclick=grantSheet(this.dataset.i)>发放积分</button>${u.role==='admin'?'':`<button class='btn ghost sm' data-i=${esc(u.username)} onclick=toggleUser(this.dataset.i,${u.disabled?1:0})>${u.disabled?'启用':'禁用'}</button><button class='btn ghost sm' data-i=${esc(u.username)} onclick=delUser(this.dataset.i)>删除</button>`}</div></div>`).join('');
+async function renderAdmin(){$('#nav').innerHTML='';$('#main').innerHTML=loadingBlock('正在加载管理后台…');let U=[],P=0;try{const [r,c,l,pl]=await Promise.all([api('/api/admin/users'),api('/api/admin/ai-config'),api('/api/admin/logs?limit=30'),api('/api/admin/point-logs?limit=1000')]);U=r.users||[];P=U.reduce((a,u)=>a+(u.points||0),0);AI_CFG=c||AI_CFG;ADMIN_LOGS=l.logs||[];ADMIN_POINT_LOGS=pl.logs||[]}catch(e){$('#main').innerHTML=`<div class='card'><div class='warn'>${esc(e.message||'加载失败')}</div><button class='btn sm' onclick='renderAdmin()'>重新加载</button></div>`;return}
+ const selectable=U.filter(u=>u.role!=='admin');
+ ADMIN_SELECTED_USERS=new Set([...ADMIN_SELECTED_USERS].filter(name=>selectable.some(u=>u.username===name)));
+ const allSelected=selectable.length>0&&selectable.every(u=>ADMIN_SELECTED_USERS.has(u.username));
+ let rows=U.map(u=>`<div class='card'><div class='row'>${u.role==='admin'?'<span style="width:20px"></span>':`<input type="checkbox" data-u="${esc(u.username)}" ${ADMIN_SELECTED_USERS.has(u.username)?'checked':''} onchange="toggleAdminUserSelection(this.dataset.u,this.checked)" aria-label="选择用户 ${esc(u.username)}" style="width:20px;min-height:20px;flex:none">`}<b class='sp'>${esc(u.username)}${u.role==='admin'?" <span class='tag'>管理员</span>":''}${u.disabled?" <span class='tag h'>已禁用</span>":''}</b><span class='mut'>注册 ${fmtServerTime(u.created_at)}</span></div><div class='mut'>积分 ${u.points||0} · 最近登录 ${fmtServerTime(u.last_login)}</div><div class='row' style='margin-top:8px'><button class='btn ghost sm' data-i=${esc(u.username)} onclick=grantSheet(this.dataset.i)>发放积分</button>${u.role==='admin'?'':`<button class='btn ghost sm' data-i=${esc(u.username)} onclick=toggleUser(this.dataset.i,${u.disabled?1:0})>${u.disabled?'启用':'禁用'}</button><button class='btn ghost sm' data-i=${esc(u.username)} onclick=delUser(this.dataset.i)>删除</button>`}</div></div>`).join('');
+ const userToolbar=selectable.length?`<div class="row" style="margin:8px 0"><button class="btn ghost sm" onclick="selectAllAdminUsers()">${allSelected?'取消全选':'全选普通用户'}</button><span class="mut sp admin-selected-count">已选择 ${ADMIN_SELECTED_USERS.size} 人</span><button class="btn sm" ${ADMIN_SELECTED_USERS.size?'':'disabled'} onclick="batchDeleteUsers()">批量删除</button></div>`:'';
+ rows=userToolbar+rows;
  const cfgText=AI_CFG.source==='environment'?'环境变量已配置':AI_CFG.configured?'中转服务已配置':'未配置';
  const actionNames={grant_points:'发放积分',disable_user:'禁用用户',enable_user:'启用用户',delete_user:'删除用户',ai_config_update:'更新 AI 配置'};
  const logRows=(ADMIN_LOGS||[]).map(l=>`<div class="task" style="align-items:flex-start"><div class="sp"><b>${esc(actionNames[l.action]||l.action)}</b> <span class="tag">${esc(l.admin_username)}</span><div class="mut">${esc(l.target||'-')} · ${fmtServerTime(l.created_at)}</div>${l.details?`<div class="mut">${esc(l.details)}</div>`:''}</div></div>`).join('');
@@ -529,6 +534,9 @@ function adminPointSectionInner(){
  return `<div class="row"><label class="sp" style="margin:0">用户</label><select id="admin-point-user" onchange="setAdminPointFilter('user',this.value)" style="max-width:150px"><option value="all">全部用户</option>${users.map(name=>`<option value="${esc(name)}" ${ADMIN_POINT_USER===name?'selected':''}>${esc(name)}</option>`).join('')}</select></div><div class="seg" style="margin-top:10px">${ranges.map(item=>`<button class="${ADMIN_POINT_RANGE===item[0]?'on':''}" onclick="setAdminPointFilter('range','${item[0]}')">${item[1]}</button>`).join('')}</div><div id="admin-point-logs">${adminPointRowsInner()}</div>`;
 }
 function setAdminPointFilter(kind,value){if(kind==='user')ADMIN_POINT_USER=value||'all';else ADMIN_POINT_RANGE=['today','7','30','all'].includes(value)?value:'7';const logs=$('#admin-point-logs'),select=$('#admin-point-user');if(logs)logs.innerHTML=adminPointRowsInner();document.querySelectorAll('#main .seg button').forEach(button=>{const label=button.textContent;const active=(ADMIN_POINT_RANGE==='today'&&label==='今天')||(ADMIN_POINT_RANGE==='7'&&label==='近7天')||(ADMIN_POINT_RANGE==='30'&&label==='近30天')||(ADMIN_POINT_RANGE==='all'&&label==='全部');if(button.closest('#main')&&['今天','近7天','近30天','全部'].includes(label))button.classList.toggle('on',active)});if(select)select.value=ADMIN_POINT_USER}
+function toggleAdminUserSelection(username,checked){if(!username)return;if(checked)ADMIN_SELECTED_USERS.add(username);else ADMIN_SELECTED_USERS.delete(username);const label=document.querySelector('#main .admin-selected-count');if(label)label.textContent='已选择 '+ADMIN_SELECTED_USERS.size+' 人';const button=[...document.querySelectorAll('#main button')].find(item=>item.textContent==='批量删除');if(button)button.disabled=!ADMIN_SELECTED_USERS.size}
+function selectAllAdminUsers(){const names=[...document.querySelectorAll('#main input[type="checkbox"][data-u]')].map(input=>input.dataset.u);const all=names.length&&names.every(name=>ADMIN_SELECTED_USERS.has(name));ADMIN_SELECTED_USERS=all?new Set():new Set(names);renderAdmin()}
+async function batchDeleteUsers(){const names=[...ADMIN_SELECTED_USERS];if(!names.length)return toast('请先选择用户');if(!await confirmSheet('确定删除所选 '+names.length+' 个普通用户？该操作不可恢复。','批量删除'))return;try{const result=await api('/api/admin/users',{method:'DELETE',body:JSON.stringify({usernames:names})});ADMIN_SELECTED_USERS.clear();toast('已删除 '+(result.deleted||[]).length+' 个用户');renderAdmin()}catch(e){toast(e.message||'批量删除失败')}}
 async function saveKey(){if(ROLE!=='admin')return;const k=$('#k-k').value.trim(),m=$('#k-m').value.trim()||'deepseek-chat';if(k&&!/^sk-[\w-]{10,}$/.test(k))return toast('密钥格式不对');try{AI_CFG=await api('/api/admin/ai-config',{method:'PUT',body:JSON.stringify({apiKey:k,model:m})});renderAdmin();toast('已保存到中转服务器')}catch(e){toast(e.message||'保存失败')}}
 async function clearKey(){if(ROLE!=='admin'||!await confirmSheet('清除中转服务器中的 DeepSeek Key？','清除 Key'))return;try{AI_CFG=await api('/api/admin/ai-config',{method:'PUT',body:JSON.stringify({clear:true,model:AI_CFG.model})});renderAdmin();toast('已清除中转 Key')}catch(e){toast(e.message||'清除失败')}}
 async function toggleUser(name,current){const disabled=!Number(current);try{await api('/api/admin/users/'+encodeURIComponent(name),{method:'POST',body:JSON.stringify({disabled})});toast(disabled?'已禁用 '+name:'已启用 '+name);renderAdmin()}catch(e){toast(e.message||'操作失败')}}
@@ -567,13 +575,6 @@ async function refreshPoints(silent=true){
 function acct(){const u=users().find(a=>a.name===ME)||{},tk=S.tasks;return `<div class='card soft'><div class='row'><span style='font-size:40px'>☁️</span><div class='sp'><b>${esc(ME)}</b> <span class='tag'>用户</span><div class='mut'>注册于 ${u.created||'-'}</div></div><button class='btn ghost sm' onclick=logout()>退出</button></div><div class='grid' style='margin-top:10px'><div><b>${tk.length}</b><div class='mut'>任务（完成 ${tk.filter(t=>t.done).length}）</div></div><div><b>${S.pts}</b><div class='mut'>积分</div></div><div><b>${S.habits.length}</b><div class='mut'>习惯</div></div><div><b>${S.notes.length}</b><div class='mut'>灵感</div></div></div></div>`}
 function shop(){return `<div class="row"><h2 class="sp">💎 积分与 AI 额度</h2>${tip('AI 助手每次对话 1 积分，数据解读和计划调整各 2 积分。注册赠送 100 分；完成任务 +2、习惯打卡 +1、运动记录 +1、英文学习 +1、阅读打卡 +1，每日成长积分上限 10 分，也可由管理员发放。')}</div><div class='card soft'><b>我的积分：${S.pts}</b><div class='mut'>完成任务、习惯打卡和成长记录可获得积分，管理员也可发放。</div></div>`}
 function shopDetails(){return `<div class="row"><h2 class="sp">💳 充值与明细</h2>${tip('充值暂未开放。真实收款需要支付资质和后端支持，目前请联系管理员发放积分。')}</div><div class='card'><b>充值</b><div class='mut'>暂未开放，积分由管理员发放。</div></div><div class='card'><b>积分明细</b>${S.ptlog.slice(0,8).map(l=>`<div class='mut'>${l.d} ${l.n>0?'+':''}${l.n} ${esc(l.why)}</div>`).join('')||"<div class='mut'>暂无记录</div>"}</div>`}
-function spend(n,why){
- if(S.pts<n)return false;
- const entry={d:TODAY,n:-n,why,sys:true};
- S.pts-=n;S.ptlog.unshift(entry);save();
- api('/api/points/change',{method:'POST',body:JSON.stringify({amount:-n,reason:why})}).then(r=>{S.pts=r.points;save()}).catch(e=>{S.pts+=n;S.ptlog=S.ptlog.filter(x=>x!==entry);save();toast(e.message||'积分同步失败')});
- return true;
-}
 function healthLine(){const p=S.health.p;return p?'BMI '+(p.w/((p.h/100)**2)).toFixed(1):'BMI · 运动与饮食记录'}
 function normalizeExerciseRecords(list){return list.map((e,i)=>({...e,id:e.id||('ex-'+i+'-'+String(e.d||TODAY).replace(/-/g,'')),at:Number(e.at)||0}))}
 function normalizeDietRecords(list){return list.map((e,i)=>({...e,id:e.id||('diet-'+i+'-'+String(e.d||TODAY).replace(/-/g,'')),at:Number(e.at)||0}))}

@@ -82,8 +82,73 @@ export async function deleteUser(env, admin, username) {
   return { success: true, username: name };
 }
 
+export async function deleteUsers(env, admin, usernames) {
+  const names = [
+    ...new Set(
+      (Array.isArray(usernames) ? usernames : [])
+        .map((name) => String(name || "").trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, 100);
+  if (!names.length) {
+    return { success: false, message: "请选择要删除的用户", status: 400 };
+  }
+
+  const placeholders = names.map(() => "?").join(",");
+  const targets = await env.yunxu_db
+    .prepare(
+      `SELECT id, username, role FROM users WHERE username IN (${placeholders})`,
+    )
+    .bind(...names)
+    .all();
+  const deletable = (targets.results || []).filter(
+    (user) => user.role !== "admin",
+  );
+  const skipped = names.filter(
+    (name) => !deletable.some((user) => user.username === name),
+  );
+  if (!deletable.length) {
+    return {
+      success: false,
+      message: "没有可删除的普通用户",
+      skipped,
+      status: 400,
+    };
+  }
+
+  const ids = deletable.map((user) => user.id);
+  const idPlaceholders = ids.map(() => "?").join(",");
+  await env.yunxu_db.batch([
+    env.yunxu_db
+      .prepare(`DELETE FROM sessions WHERE user_id IN (${idPlaceholders})`)
+      .bind(...ids),
+    env.yunxu_db
+      .prepare(`DELETE FROM point_logs WHERE user_id IN (${idPlaceholders})`)
+      .bind(...ids),
+    env.yunxu_db
+      .prepare(`DELETE FROM workspaces WHERE user_id IN (${idPlaceholders})`)
+      .bind(...ids),
+    env.yunxu_db
+      .prepare(`DELETE FROM users WHERE id IN (${idPlaceholders})`)
+      .bind(...ids),
+  ]);
+
+  await recordAdminAction(
+    env,
+    admin,
+    "delete_users",
+    `${deletable.length} users`,
+    `批量删除：${deletable.map((user) => user.username).join("、")}`,
+  );
+  return {
+    success: true,
+    deleted: deletable.map((user) => user.username),
+    skipped,
+  };
+}
+
 export async function listAdminPointLogs(env, limit = 100) {
-  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
+  const safeLimit = Math.min(2000, Math.max(1, Number(limit) || 100));
   const result = await env.yunxu_db
     .prepare(
       `SELECT point_logs.id,
