@@ -953,6 +953,11 @@ async function main() {
       document.querySelector('#diet-name').value = 'E2E 健康餐';
       document.querySelector('#diet-kcal').value = '520';
       addDiet();
+      document.querySelector('#diet-meal').value = '午餐';
+      document.querySelector('#diet-name').value = 'E2E 健康餐';
+      document.querySelector('#diet-kcal').value = '520';
+      addDiet();
+      const duplicateDiet = document.querySelector('#toast').innerText.includes('请勿重复提交');
       addPts = originalAddPoints;
       return {
         exercise: S.health.ex.filter(item => item.t === '拉伸' && item.m === 15).length === 1,
@@ -960,12 +965,15 @@ async function main() {
         history: document.querySelector('#sheet').innerText.includes('拉伸') &&
           document.querySelector('#sheet').innerText.includes('15 分钟'),
         singleLayer: SHEET_STACK.length === 0,
-        diet: S.health.diet.some(item => item.food === 'E2E 健康餐')
+        diet: S.health.diet.filter(item => item.food === 'E2E 健康餐').length === 1,
+        duplicateDiet,
+        dietHistory: document.querySelector('#sheet').innerText.includes('午餐 · E2E 健康餐')
       };
     })()
   `)
   assert(
-    health.exercise && health.duplicateBlocked && health.history && health.singleLayer && health.diet,
+    health.exercise && health.duplicateBlocked && health.history && health.singleLayer &&
+      health.diet && health.duplicateDiet && health.dietHistory,
     `健康运动记录或抽屉层级失败：${JSON.stringify(health)}`,
   )
   await client.evaluate(`

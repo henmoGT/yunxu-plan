@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
+import { resolve4 } from 'node:dns/promises'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
 import { networkInterfaces } from 'node:os'
@@ -256,6 +257,15 @@ async function runPreflight() {
       ok: available,
       fatal: !available,
       text: 'cloudflared',
+    })
+    const fakeIps = await cloudflareTunnelFakeIps()
+    checks.push({
+      ok: fakeIps.length === 0,
+      fatal: fakeIps.length > 0,
+      text:
+        fakeIps.length === 0
+          ? 'Cloudflare Tunnel DNS 直连正常'
+          : `Cloudflare Tunnel DNS 被代理 Fake-IP 接管（${fakeIps.join(', ')}），请完全退出 Clash Verge/TUN 后重试`,
     })
   }
 
@@ -715,6 +725,20 @@ function hasTunnelProxy() {
   return Object.keys(networkInterfaces()).some((name) =>
     /tun|tap|wintun|wireguard|vpn|clash|kite/i.test(name),
   )
+}
+
+async function cloudflareTunnelFakeIps() {
+  try {
+    const addresses = await Promise.race([
+      resolve4('region1.v2.argotunnel.com'),
+      new Promise((resolveTimeout) =>
+        setTimeout(() => resolveTimeout([]), 3000),
+      ),
+    ])
+    return addresses.filter((address) => /^198\.(18|19)\./.test(address))
+  } catch {
+    return []
+  }
 }
 
 function startTunnel() {

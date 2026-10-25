@@ -576,13 +576,19 @@ function spend(n,why){
 }
 function healthLine(){const p=S.health.p;return p?'BMI '+(p.w/((p.h/100)**2)).toFixed(1):'BMI · 运动与饮食记录'}
 function normalizeExerciseRecords(list){return list.map((e,i)=>({...e,id:e.id||('ex-'+i+'-'+String(e.d||TODAY).replace(/-/g,'')),at:Number(e.at)||0}))}
+function normalizeDietRecords(list){return list.map((e,i)=>({...e,id:e.id||('diet-'+i+'-'+String(e.d||TODAY).replace(/-/g,'')),at:Number(e.at)||0}))}
 function exerciseHistoryHtml(ex){
  const recent=ex.filter(e=>e&&e.d&&e.t).slice().sort((a,b)=>(Number(b.at)||0)-(Number(a.at)||0)||String(b.d).localeCompare(String(a.d))).slice(0,12);
  if(!recent.length)return '<div class="empty" style="padding:16px 0">还没有运动明细</div>';
  return recent.map(e=>`<div class="task"><div class="sp"><b>${esc(e.t)}</b><div class="mut">${dlabel(e.d)} · ${Number(e.m)||0} 分钟</div></div><button class="x" data-ex-id="${e.id||''}" onclick="delExercise(this.dataset.exId)">🗑</button></div>`).join('');
 }
-function healthSheet(replace=true){NEXT_SHEET_REPLACE=replace;healthSheetBody();const headings=[...document.querySelectorAll('#sheet h2')];const heading=headings.find(node=>node.textContent==='运动记录');if(heading?.nextElementSibling)heading.nextElementSibling.insertAdjacentHTML('beforeend',`<div style="height:1px;background:var(--line);margin:12px 0"></div>${exerciseHistoryHtml(S.health.ex||[])}`)}
-function healthSheetBody(){S.health.ex=normalizeExerciseRecords(S.health.ex||[]);
+function dietHistoryHtml(diet){
+ const recent=diet.filter(e=>e&&e.d&&e.food).slice().sort((a,b)=>(Number(b.at)||0)-(Number(a.at)||0)||String(b.d).localeCompare(String(a.d))).slice(0,12);
+ if(!recent.length)return '<div class="empty" style="padding:16px 0">还没有饮食记录</div>';
+ return recent.map(e=>`<div class="task"><div class="sp"><b>${esc(e.meal||'饮食')} · ${esc(e.food)}</b><div class="mut">${dlabel(e.d)}${e.at?' '+new Date(e.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):''}${e.kcal?' · '+Number(e.kcal)+' kcal':''}</div></div><button class="x" data-diet-id="${e.id||''}" onclick="delDiet(this.dataset.dietId)">🗑</button></div>`).join('');
+}
+function healthSheet(replace=true){NEXT_SHEET_REPLACE=replace;healthSheetBody();const headings=[...document.querySelectorAll('#sheet h2')];const exerciseHeading=headings.find(node=>node.textContent==='运动记录');if(exerciseHeading?.nextElementSibling)exerciseHeading.nextElementSibling.insertAdjacentHTML('beforeend',`<div style="height:1px;background:var(--line);margin:12px 0"></div>${exerciseHistoryHtml(S.health.ex||[])}`);const dietHeading=headings.find(node=>node.textContent==='饮食记录'),dietCard=dietHeading?.nextElementSibling;if(dietCard){const oldSummary=dietCard.lastElementChild;if(oldSummary?.classList.contains('mut'))oldSummary.outerHTML=dietHistoryHtml(S.health.diet||[])}}
+function healthSheetBody(){S.health.ex=normalizeExerciseRecords(S.health.ex||[]);S.health.diet=normalizeDietRecords(S.health.diet||[]);
   const p=S.health.p||{},ex=S.health.ex||[],diet=S.health.diet||[];let c='';
   if(p.h){const b=p.w/((p.h/100)**2),r=10*p.w+6.25*p.h-5*p.a+(p.g==='m'?5:-161);c=`<div class='card soft'>BMI <b>${b.toFixed(1)}</b>（${b<18.5?'偏瘦':b<24?'正常':b<28?'偏重':'肥胖'}）<br>基础代谢约 ${Math.round(r)} kcal，每日消耗 TDEE 约 <b>${Math.round(r*p.k)}</b> kcal<div class='mut'>公式估算，仅供参考，不是医疗建议。</div></div>`}
   const ds=[];for(let i=27;i>=0;i--){const d=addDays(TODAY,-i);ds.push(ex.filter(e=>e.d===d).reduce((a,e)=>a+e.m,0))}
@@ -608,7 +614,14 @@ async function recordExercise(type,minutes,button){
 function addEx(button){recordExercise($('#ex-t').value,$('#ex-m').value,button)}
 function quickExercise(type,minutes,button){recordExercise(type,minutes,button)}
 function delExercise(id){const ex=S.health.ex||[],index=ex.findIndex(e=>e.id===id),record=ex[index];if(!record)return;S.health.ex=ex.filter(e=>e!==record);save();healthSheet(true);showUndo('已删除 '+record.t+' 记录',()=>{S.health.ex.splice(Math.min(index,S.health.ex.length),0,record);save();healthSheet(true);toast('运动记录已恢复')},5000)}
-function addDiet(){const food=$('#diet-name').value.trim(),kcal=Math.max(0,Math.min(5000,parseInt($('#diet-kcal').value,10)||0));if(!food)return toast('请填写饮食内容');S.health.diet.push({d:TODAY,meal:$('#diet-meal').value,food:food.slice(0,60),kcal});save();healthSheet(true);toast('饮食已记录')}
+function addDiet(){
+ const meal=$('#diet-meal').value,food=$('#diet-name').value.trim(),kcal=Math.max(0,Math.min(5000,parseInt($('#diet-kcal').value,10)||0));
+ if(!food)return toast('请填写饮食内容');
+ const now=Date.now(),duplicate=S.health.diet.some(e=>e.d===TODAY&&e.meal===meal&&e.food===food.slice(0,60)&&Number(e.kcal)===kcal&&now-(Number(e.at)||0)<10000);
+ if(duplicate)return toast('刚刚已记录过相同饮食，请勿重复提交');
+ S.health.diet.push({id:uid(),d:TODAY,meal,food:food.slice(0,60),kcal,at:now});save();healthSheet(true);toast('饮食已记录')
+}
+function delDiet(id){const diet=S.health.diet||[],index=diet.findIndex(e=>e.id===id),record=diet[index];if(!record)return;S.health.diet=diet.filter(e=>e!==record);save();healthSheet(true);showUndo('已删除 '+record.meal+' 记录',()=>{S.health.diet.splice(Math.min(index,S.health.diet.length),0,record);save();healthSheet(true);toast('饮食记录已恢复')},5000)}
 const WC=['上衣','裤装','外套','鞋子','其他'],WS=['四季','春秋','夏','冬'];
 const OUTFIT_RULES={
   '日常':{focus:'优先舒适、耐走和方便增减衣物，适合日常通勤与临时外出。',prefer:['t恤','卫衣','牛仔','小白鞋','休闲','针织'],avoid:[],layerBelow:18},
