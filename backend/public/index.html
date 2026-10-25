@@ -183,10 +183,10 @@ function showUndo(message,onUndo,duration=5000){
  el.style.display='flex';clearTimeout(UNDO_TOAST_TIMER);UNDO_TOAST_TIMER=setTimeout(()=>hideUndo(),duration);
 }
 const loadingBlock=(message='正在加载…')=>`<div class="card" role="status" aria-live="polite"><div class="row"><span class="cloud" style="font-size:26px;animation:fl 1.8s ease-in-out infinite">☁️</span><div class="sp"><b>${esc(message)}</b><div class="mut">请稍候，不会覆盖你已有的数据</div></div></div></div>`;
-let SHEET_HISTORY=false,SHEET_STACK=[];
+let SHEET_HISTORY=false,SHEET_STACK=[],NEXT_SHEET_REPLACE=false;
 let CONFIRM_RESOLVER=null;
 function paintSheet(h){$('#sheet').innerHTML=`<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" onclick="sheetBack()">← 返回</button></div>`+h}
-const openSheet=(h,replace=false)=>{const wrap=$('#wrap'),sheet=$('#sheet');if(wrap.style.display==='flex'&&!replace&&sheet.innerHTML)SHEET_STACK.push(sheet.innerHTML);paintSheet(h);wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
+const openSheet=(h,replace=false)=>{const wrap=$('#wrap'),sheet=$('#sheet');const shouldReplace=replace||NEXT_SHEET_REPLACE;NEXT_SHEET_REPLACE=false;if(wrap.style.display==='flex'){if(shouldReplace)SHEET_STACK=[];else if(sheet.innerHTML)SHEET_STACK.push(sheet.innerHTML)}paintSheet(h);wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.style.display='flex';if(!SHEET_HISTORY){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){SHEET_HISTORY=false}}};
 function sheetBack(fromHistory=false){if(CONFIRM_RESOLVER){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;resolve(false)}if(SHEET_STACK.length){$('#sheet').innerHTML=SHEET_STACK.pop();$('#wrap').style.display='flex';if(fromHistory){try{history.pushState({sheet:true},'');SHEET_HISTORY=true}catch(e){}}return}closeSheet(fromHistory)}
 const closeSheet=(fromHistory=false)=>{SHEET_STACK=[];$('#wrap').style.display='none';if(SHEET_HISTORY){SHEET_HISTORY=false;if(!fromHistory)try{history.back()}catch(e){}}if(CONFIRM_RESOLVER){const resolve=CONFIRM_RESOLVER;CONFIRM_RESOLVER=null;resolve(false)}};
 function confirmSheet(message,label='确认'){
@@ -575,7 +575,14 @@ function spend(n,why){
  return true;
 }
 function healthLine(){const p=S.health.p;return p?'BMI '+(p.w/((p.h/100)**2)).toFixed(1):'BMI · 运动与饮食记录'}
-function healthSheet(){
+function normalizeExerciseRecords(list){return list.map((e,i)=>({...e,id:e.id||('ex-'+i+'-'+String(e.d||TODAY).replace(/-/g,'')),at:Number(e.at)||0}))}
+function exerciseHistoryHtml(ex){
+ const recent=ex.filter(e=>e&&e.d&&e.t).slice().sort((a,b)=>(Number(b.at)||0)-(Number(a.at)||0)||String(b.d).localeCompare(String(a.d))).slice(0,12);
+ if(!recent.length)return '<div class="empty" style="padding:16px 0">还没有运动明细</div>';
+ return recent.map(e=>`<div class="task"><div class="sp"><b>${esc(e.t)}</b><div class="mut">${dlabel(e.d)} · ${Number(e.m)||0} 分钟</div></div><button class="x" data-ex-id="${e.id||''}" onclick="delExercise(this.dataset.exId)">🗑</button></div>`).join('');
+}
+function healthSheet(replace=true){NEXT_SHEET_REPLACE=replace;healthSheetBody();const headings=[...document.querySelectorAll('#sheet h2')];const heading=headings.find(node=>node.textContent==='运动记录');if(heading?.nextElementSibling)heading.nextElementSibling.insertAdjacentHTML('beforeend',`<div style="height:1px;background:var(--line);margin:12px 0"></div>${exerciseHistoryHtml(S.health.ex||[])}`)}
+function healthSheetBody(){S.health.ex=normalizeExerciseRecords(S.health.ex||[]);
   const p=S.health.p||{},ex=S.health.ex||[],diet=S.health.diet||[];let c='';
   if(p.h){const b=p.w/((p.h/100)**2),r=10*p.w+6.25*p.h-5*p.a+(p.g==='m'?5:-161);c=`<div class='card soft'>BMI <b>${b.toFixed(1)}</b>（${b<18.5?'偏瘦':b<24?'正常':b<28?'偏重':'肥胖'}）<br>基础代谢约 ${Math.round(r)} kcal，每日消耗 TDEE 约 <b>${Math.round(r*p.k)}</b> kcal<div class='mut'>公式估算，仅供参考，不是医疗建议。</div></div>`}
   const ds=[];for(let i=27;i>=0;i--){const d=addDays(TODAY,-i);ds.push(ex.filter(e=>e.d===d).reduce((a,e)=>a+e.m,0))}
@@ -584,10 +591,24 @@ function healthSheet(){
   openSheet(`<h2 style='margin-top:0'>健康管理</h2><div class='grid'><div class='card'><b>${weekEx.length} 次</b><div class='mut'>近 7 天运动</div></div><div class='card'><b>${weekMinutes} 分钟</b><div class='mut'>近 7 天时长</div></div><div class='card'><b>${weekDiet.length} 餐</b><div class='mut'>近 7 天饮食记录</div></div><div class='card'><b>${weekKcal} kcal</b><div class='mut'>记录摄入估算</div></div></div><div class='card'><div class='row'><div class='sp'><label>身高 cm</label><input id='hp-h' type='number' value='${p.h||''}'></div><div class='sp'><label>体重 kg</label><input id='hp-w' type='number' value='${p.w||''}'></div></div><div class='row'><div class='sp'><label>年龄</label><input id='hp-a' type='number' value='${p.a||''}'></div><div class='sp'><label>性别</label><select id='hp-g'><option value='m' ${p.g==='f'?'':'selected'}>男</option><option value='f' ${p.g==='f'?'selected':''}>女</option></select></div></div><label>活动量</label><select id='hp-k'>${[['1.2','久坐'],['1.375','轻度活动'],['1.55','中度活动']].map(a=>`<option value='${a[0]}' ${+a[0]===p.k?'selected':''}>${a[1]}</option>`).join('')}</select><button class='btn' style='width:100%;margin:12px 0' onclick=saveProfile()>计算并保存</button></div>${c}<h2>运动模板</h2><div class='row' style='flex-wrap:wrap'><button class='btn ghost sm' onclick="quickExercise('跑步',30)">跑步 30 分</button><button class='btn ghost sm' onclick="quickExercise('力量',45)">力量 45 分</button><button class='btn ghost sm' onclick="quickExercise('拉伸',15)">拉伸 15 分</button></div><h2>运动记录</h2><div class='card'><div class='row'><select id='ex-t'>${['跑步','力量','瑜伽','拉伸','球类','其他'].map(x=>`<option>${x}</option>`).join('')}</select><input id='ex-m' type='number' min='1' max='600' placeholder='分钟' style='width:90px'><button class='btn sm' onclick=addEx()>打卡</button></div><div class='heat' style='margin-top:12px'>${ds.map(m=>`<i title='${m} 分钟' style='aspect-ratio:1;border-radius:5px;background:${m?`color-mix(in srgb,var(--pri) ${Math.min(100,25+m)}%,var(--card))`:'var(--line)'}'></i>`).join('')}</div><div class='mut'>${n?`近 28 天运动 ${n} 天，共 ${t} 分钟，运动日均 ${Math.round(t/n)} 分钟`:'近 28 天暂无运动记录'}</div></div><h2>饮食记录</h2><div class='card'><div class='row'><select id='diet-meal'>${['早餐','午餐','晚餐','加餐'].map(x=>`<option>${x}</option>`).join('')}</select><input id='diet-name' maxlength='60' placeholder='吃了什么'></div><div class='row' style='margin-top:8px'><input id='diet-kcal' type='number' min='0' max='5000' placeholder='估算 kcal'><button class='btn sm' onclick=addDiet()>记录</button></div><div class='mut' style='margin-top:8px'>${weekDiet.length?weekDiet.slice(-5).reverse().map(x=>`${x.d} ${esc(x.meal)}：${esc(x.food)}${x.kcal?' · '+x.kcal+' kcal':''}`).join('<br>'):'近 7 天暂无饮食记录'}</div></div>`)
 }
 function saveProfile(){const h=+$('#hp-h').value,w=+$('#hp-w').value,a=+$('#hp-a').value;if(!(h>=100&&h<=230&&w>=20&&w<=250&&a>=10&&a<=100))return toast('请填写合理的身高、体重和年龄');S.health.p={h,w,a,g:$('#hp-g').value,k:+$('#hp-k').value};save();healthSheet();render()}
-function recordExercise(type,minutes){const m=+minutes;if(!(m>=1&&m<=600))return toast('时长请填 1-600 分钟');S.health.ex.push({d:TODAY,t:type,m});addPts(1,'运动记录');save();healthSheet();render();toast('已记录 '+type+' '+m+' 分钟')}
-function addEx(){recordExercise($('#ex-t').value,$('#ex-m').value)}
-function quickExercise(type,minutes){recordExercise(type,minutes)}
-function addDiet(){const food=$('#diet-name').value.trim(),kcal=Math.max(0,Math.min(5000,parseInt($('#diet-kcal').value,10)||0));if(!food)return toast('请填写饮食内容');S.health.diet.push({d:TODAY,meal:$('#diet-meal').value,food:food.slice(0,60),kcal});save();healthSheet();render();toast('饮食已记录')}
+async function recordExercise(type,minutes,button){
+ if(button?.disabled)return;
+ const m=+minutes;if(!(m>=1&&m<=600))return toast('时长请填 1-600 分钟');
+ const now=Date.now(),duplicate=S.health.ex.some(e=>e.d===TODAY&&e.t===type&&Number(e.m)===m&&now-(Number(e.at)||0)<10000);
+ if(duplicate)return toast('刚刚已记录过相同的运动，请勿重复打卡');
+ const todayCount=S.health.ex.filter(e=>e.d===TODAY).length;
+ if(todayCount>=10)return toast('今日最多记录 10 次运动');
+ if(button){button.disabled=true;button.textContent='记录中…'}
+ S.health.ex.push({id:uid(),d:TODAY,t:type,m,at:now});save();healthSheet(true);
+ const result=await addPts(1,'运动记录',true);
+ if(result.ok)toast('已记录 '+type+' '+m+' 分钟 · +'+result.granted+' 积分');
+ else if(result.cap)toast('已记录 '+type+' '+m+' 分钟 · 今日积分已达上限');
+ else toast('已记录 '+type+' '+m+' 分钟 · 积分暂未同步');
+}
+function addEx(button){recordExercise($('#ex-t').value,$('#ex-m').value,button)}
+function quickExercise(type,minutes,button){recordExercise(type,minutes,button)}
+function delExercise(id){const ex=S.health.ex||[],index=ex.findIndex(e=>e.id===id),record=ex[index];if(!record)return;S.health.ex=ex.filter(e=>e!==record);save();healthSheet(true);showUndo('已删除 '+record.t+' 记录',()=>{S.health.ex.splice(Math.min(index,S.health.ex.length),0,record);save();healthSheet(true);toast('运动记录已恢复')},5000)}
+function addDiet(){const food=$('#diet-name').value.trim(),kcal=Math.max(0,Math.min(5000,parseInt($('#diet-kcal').value,10)||0));if(!food)return toast('请填写饮食内容');S.health.diet.push({d:TODAY,meal:$('#diet-meal').value,food:food.slice(0,60),kcal});save();healthSheet(true);toast('饮食已记录')}
 const WC=['上衣','裤装','外套','鞋子','其他'],WS=['四季','春秋','夏','冬'];
 const OUTFIT_RULES={
   '日常':{focus:'优先舒适、耐走和方便增减衣物，适合日常通勤与临时外出。',prefer:['t恤','卫衣','牛仔','小白鞋','休闲','针织'],avoid:[],layerBelow:18},
@@ -686,8 +707,15 @@ function kIdx(a){return new Date(TODAY+'T00:00:00').getDate()%a.length}
 function knowledgeSheet(tab,replace=true){tab=tab||'en';const seg=`<div class="seg"><button class="${tab==='en'?'on':''}" onclick="knowledgeSheet('en')">英文</button><button class="${tab==='vis'?'on':''}" onclick="knowledgeSheet('vis')">视觉</button><button class="${tab==='read'?'on':''}" onclick="knowledgeSheet('read')">阅读</button></div>`;openSheet(`<h2 style="margin-top:0">知识积累</h2>`+seg+kBody(tab),replace)}
 function kBody(tab){if(tab==='vis')return kVis();if(tab==='read')return kRead();return kEn()}
 function kEn(){const s=K_SENT[kIdx(K_SENT)],w=K_WORD[kIdx(K_WORD)],r=K_READ[kIdx(K_READ)],p=K_PROMPT[kIdx(K_PROMPT)],done=S.knowledge.doneDate===TODAY;
- return `<div class="card soft"><div class="mut">每日一句</div><b>${esc(s.en)}</b><div class="mut">${esc(s.zh)}</div></div><div class="card"><b>每日单词</b><div>${esc(w.w)} <span class="mut">${esc(w.p)}</span></div><div class="mut">${esc(w.m)}</div></div><div class="card"><b>每日阅读</b><div class="mut">${esc(r.title)}</div><div style="margin-top:6px">${esc(r.text)}</div></div><div class="card"><b>写作提示</b><div class="mut">${esc(p)}</div></div><button class="btn" style="width:100%" ${done?'disabled':''} onclick="kDone()">${done?'今日已完成 ✓':'完成今日学习 +1 积分'}</button>`}
-function kDone(){if(S.knowledge.doneDate===TODAY)return;S.knowledge.doneDate=TODAY;addPts(1,'英文学习');save();knowledgeSheet('en');toast('今日学习完成 +1 积分')}
+ return `<div class="card soft"><div class="mut">每日一句</div><b>${esc(s.en)}</b><div class="mut">${esc(s.zh)}</div></div><div class="card"><b>每日单词</b><div>${esc(w.w)} <span class="mut">${esc(w.p)}</span></div><div class="mut">${esc(w.m)}</div></div><div class="card"><b>每日阅读</b><div class="mut">${esc(r.title)}</div><div style="margin-top:6px">${esc(r.text)}</div></div><div class="card"><b>写作提示</b><div class="mut">${esc(p)}</div></div><button id="k-done" class="btn" style="width:100%" ${done?'disabled':''} onclick="kDone()">${done?'今日已完成 ✓':'完成今日学习 +1 积分'}</button>`}
+async function kDone(){
+ if(S.knowledge.doneDate===TODAY)return;
+ const button=$('#k-done');if(button?.disabled)return;if(button){button.disabled=true;button.textContent='打卡中…'}
+ const result=await addPts(1,'英文学习',true);
+ if(result.ok){S.knowledge.doneDate=TODAY;save();knowledgeSheet('en',true);toast('今日学习完成 +'+result.granted+' 积分，当前 '+result.points+' 分')}
+ else if(result.cap){S.knowledge.doneDate=TODAY;save();knowledgeSheet('en',true);toast('今日学习已打卡；成长积分已达 10 分上限')}
+ else{if(button){button.disabled=false;button.textContent='完成今日学习 +1 积分'}toast(result.message||'学习打卡失败，请重试')}
+}
 function kVis(){const v=K_VIS[kIdx(K_VIS)],pal=K_PAL[kIdx(K_PAL)];
  return `<div class="card soft"><div class="mut">今日灵感 · ${esc(v.t)}</div><b>${esc(v.name)}</b><div class="mut">${esc(v.note)}</div></div><div class="card"><b>配色灵感</b><div class="row" style="margin-top:8px">${pal.map(c=>`<span style="display:inline-block;width:48px;height:48px;border-radius:12px;background:${c}"></span>`).join('')}</div><div class="mut" style="margin-top:8px">色值：${pal.join(' / ')}</div><button class="btn sm" style="margin-top:8px" onclick="copyPal('${pal.join(',')}')">复制色值</button></div><div class="card"><b>六大分类</b><div class="mut">配色 · 构图 · 设计素材 · 画面参考 · 字体排版 · 其他灵感</div></div>`}
 async function copyText(value,success='已复制'){

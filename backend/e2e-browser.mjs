@@ -912,21 +912,72 @@ async function main() {
   assert(readingDone.points >= 101, '阅读打卡积分没有写入服务端')
   console.log('✓ 阅读进度、震动入口与阅读积分')
 
+  const englishCap = await client.evaluate(`
+    (async () => {
+      const originalAddPoints = addPts;
+      const originalDone = S.knowledge.doneDate;
+      S.knowledge.doneDate = '';
+      addPts = async () => ({ ok: false, cap: true, message: '今日积分已达上限' });
+      knowledgeSheet('en', true);
+      await kDone();
+      const result = {
+        toast: document.querySelector('#toast').innerText,
+        checkedIn: S.knowledge.doneDate === TODAY,
+        singleLayer: SHEET_STACK.length === 0
+      };
+      addPts = originalAddPoints;
+      S.knowledge.doneDate = originalDone;
+      saveLocal();
+      return result;
+    })()
+  `)
+  assert(
+    englishCap.toast.includes('成长积分已达 10 分上限') &&
+      !englishCap.toast.includes('+1 积分') &&
+      englishCap.checkedIn &&
+      englishCap.singleLayer,
+    `英文打卡积分上限提示失败：${JSON.stringify(englishCap)}`,
+  )
+  console.log('✓ 英文打卡准确提示积分上限')
+
   const health = await client.evaluate(`
-    (() => {
-      healthSheet();
-      quickExercise('拉伸', 15);
+    (async () => {
+      const originalAddPoints = addPts;
+      addPts = async () => ({ ok: true, granted: 1, points: S.pts });
+      healthSheet(true);
+      S.health.ex = [];
+      await recordExercise('拉伸', 15);
+      await recordExercise('拉伸', 15);
+      const duplicateBlocked = document.querySelector('#toast').innerText.includes('请勿重复打卡');
       document.querySelector('#diet-meal').value = '午餐';
       document.querySelector('#diet-name').value = 'E2E 健康餐';
       document.querySelector('#diet-kcal').value = '520';
       addDiet();
+      addPts = originalAddPoints;
       return {
-        exercise: S.health.ex.some(item => item.t === '拉伸' && item.m === 15),
+        exercise: S.health.ex.filter(item => item.t === '拉伸' && item.m === 15).length === 1,
+        duplicateBlocked,
+        history: document.querySelector('#sheet').innerText.includes('拉伸') &&
+          document.querySelector('#sheet').innerText.includes('15 分钟'),
+        singleLayer: SHEET_STACK.length === 0,
         diet: S.health.diet.some(item => item.food === 'E2E 健康餐')
       };
     })()
   `)
-  assert(health.exercise && health.diet, '健康运动模板或饮食记录失败')
+  assert(
+    health.exercise && health.duplicateBlocked && health.history && health.singleLayer && health.diet,
+    `健康运动记录或抽屉层级失败：${JSON.stringify(health)}`,
+  )
+  await client.evaluate(`
+    (() => {
+      const heading = [...document.querySelectorAll('#sheet h2')]
+        .find(node => node.textContent === '运动记录');
+      heading?.scrollIntoView({ block: 'start' });
+      return true;
+    })()
+  `)
+  await captureScreenshot('08-运动记录.png')
+  await client.evaluate("closeSheet(); true")
   console.log('✓ 健康模板、饮食记录与趋势数据')
 
   const outfit = await client.evaluate(`
