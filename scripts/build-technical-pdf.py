@@ -416,7 +416,7 @@ def page_decor(canvas, doc) -> None:
     canvas.drawRightString(PAGE_WIDTH - RIGHT, PAGE_HEIGHT - 9.2 * mm, "技术方案  v1.0")
     canvas.line(LEFT, 11.5 * mm, PAGE_WIDTH - RIGHT, 11.5 * mm)
     canvas.setFont("YH", 7.2)
-    canvas.drawString(LEFT, 7.6 * mm, "2026-10-24")
+    canvas.drawString(LEFT, 7.6 * mm, "2026-10-26")
     canvas.drawRightString(PAGE_WIDTH - RIGHT, 7.6 * mm, f"{doc.page:02d}")
     canvas.restoreState()
 
@@ -433,7 +433,7 @@ def build_story() -> list[Flowable]:
         p("从目标制定、任务执行到复盘与 AI 调整，让计划随着真实执行持续进化。", ParagraphStyle("cover-desc", parent=COVER_SUB, fontSize=11, leading=19, textColor=colors.HexColor("#BBD4C8"))),
         Spacer(1, 42 * mm),
         p("技术文档", ParagraphStyle("cover-meta", parent=COVER_KICKER, fontSize=10, textColor=colors.HexColor("#DDF3E9"))),
-        p("版本 1.0  |  2026-10-24", ParagraphStyle("cover-version", parent=COVER_SUB, fontSize=10, textColor=colors.HexColor("#AFCBBF"))),
+        p("版本 1.0  |  2026-10-26", ParagraphStyle("cover-version", parent=COVER_SUB, fontSize=10, textColor=colors.HexColor("#AFCBBF"))),
         PageBreak(),
     ]
 
@@ -444,9 +444,9 @@ def build_story() -> list[Flowable]:
                 ["项目信息", "内容"],
                 ["项目名称", "云序计划（yunxu-plan）"],
                 ["核心定位", "AI 成长规划平台，不是普通 Todo 工具"],
-                ["代码基线", "Git 提交 9d736fe"],
+                ["代码基线", "Git 主分支（提交历史见仓库）"],
                 ["技术路线", "原生 Web SPA + Cloudflare Workers + D1 + DeepSeek"],
-                ["文档日期", "2026-10-24"],
+                ["文档日期", "2026-10-26"],
             ],
             [42 * mm, CONTENT_WIDTH - 42 * mm],
         )
@@ -455,7 +455,7 @@ def build_story() -> list[Flowable]:
     contents = [
         ["01 项目概述", "02 需求与用户", "03 系统架构"],
         ["04 技术选型", "05 账户与权限", "06 数据模型"],
-        ["07 跨设备同步", "08 AI 技术方案", "09 AI 输出控制"],
+        ["07 跨设备同步", "08 AI 技术方案", "09 AI 边界与限制"],
         ["10 AI 密钥安全", "11 工作台体验", "12 可靠性设计"],
         ["13 测试验证", "14 部署方案", "15 创新点"],
         ["16 局限与规划", "附录 A 接口", "附录 B 运行与验收"],
@@ -626,7 +626,7 @@ def build_story() -> list[Flowable]:
     )
     story.append(PageBreak())
 
-    story += chapter("08", "AI 技术方案", "AI 被限制在三个明确任务中：数据解读、计划调整和范围内问答。三类能力共享同一安全中转层，但使用不同系统提示词和结果结构。")
+    story += chapter("08", "AI 技术方案", "AI 被限制在三个明确任务中：数据解读、计划调整和范围内问答。当前不使用关键词黑名单，也不接入 RAG；三类能力共享同一安全中转层，通过最小上下文、任务提示词和结构化结果控制行为。")
     story.append(
         data_table(
             [
@@ -641,22 +641,32 @@ def build_story() -> list[Flowable]:
     story += [Spacer(1, 9), p("AI 工作流", H2)]
     story.append(
         flow(
-            ["结构化业务数据", "Worker 鉴权与裁剪", "DeepSeek JSON", "解析与数量限制", "用户确认"],
+            ["最小业务上下文", "Worker 鉴权与限流", "DeepSeek JSON", "解析与数量限制", "用户确认"],
             accent_last=True,
         )
     )
     story += [
         Spacer(1, 8),
-        p("AI 不直接操作数据库。模型返回内容先经过 JSON 解析、字段裁剪和数量限制，前端再把结果呈现为建议或可编辑任务草案。"),
+        p("输入端由前端按任务构造最小上下文：数据解读只发送近 7 天完成统计、分类时长和冲突日期；计划调整发送目标、未来 7 天安排与最近执行摘要；问答发送用户消息和必要日程。AI 不直接读取数据库，也没有工具调用或写入权限。"),
+        p("服务端统一执行身份校验、频控、积分预扣、60 秒超时和失败退款；模型返回内容再经过 JSON 解析、字段裁剪和数量限制，前端最终呈现为建议或可编辑任务草案。"),
+        callout("当前没有 RAG", "现有 AI 只处理结构化业务数据，不检索知识库或历史文档。RAG 解决的是“从大量外部资料中找依据”，不是当前计划统计、复盘和排程任务的主要需求；强行加入只会增加复杂度，并不会改善这类回答的可靠性。", "warm"),
     ]
     story.append(PageBreak())
 
-    story += chapter("09", "AI 输出控制", "减少幻觉的关键不是堆长提示词，而是缩小输入范围、固定输出结构、限制条数并让用户确认。")
+    story += chapter("09", "AI 边界与限制", "系统没有采用关键词黑名单。限制由上下文收敛、任务提示词、模型范围判断、结构化输出、数量裁剪、用户确认和服务端成本控制共同完成；提示词只作为概率性行为约束，不等同于硬安全边界。")
+    story += [
+        p("为什么不用关键词限制", H2),
+        p("同一个词在不同语境中的含义不同，关键词规则容易漏判、误判，也可能通过同义表达绕过。因此问答不做简单的词表匹配，而是由系统提示词限定可处理的三类任务，并要求模型返回 `in_scope`；超出范围时前端拒绝展示任务草案。"),
+        p("为什么暂不使用 RAG", H2),
+        p("数据解读和计划调整依赖用户当前的统计、目标与日程，这些数据已经由业务系统结构化提供，不需要再从外部知识库检索。当前版本不保存可供检索的文档知识库，因此使用 RAG 不会提升事实依据，反而会增加索引、权限过滤和引用一致性成本。未来若扩展“从资料中答疑”，再为知识库接入带用户权限过滤的 RAG。"),
+    ]
     story.append(
         data_table(
             [
                 ["控制点", "实现方式"],
-                ["只基于可验证数据", "数据分析提示词要求只使用统计汇总，数据不足时如实说明"],
+                ["输入最小化", "分析只发送统计汇总，不发送全部工作区；问答只发送当前问题和必要日程"],
+                ["任务提示词", "数据解读、计划调整、范围问答分别使用独立系统提示词，并限定可处理任务"],
+                ["只基于可验证数据", "分析提示词要求只使用统计汇总，数据不足时如实说明"],
                 ["结构化输出", "`response_format=json_object`，本地解析后再校验字段"],
                 ["数量上限", "发现最多 3 条，调整最多 6 条，问答任务最多 6 个"],
                 ["范围限制", "问答只处理日程、目标拆解和执行解读，其它请求直接拒绝"],
@@ -668,7 +678,11 @@ def build_story() -> list[Flowable]:
             [43 * mm, CONTENT_WIDTH - 43 * mm],
         )
     )
-    story += [Spacer(1, 8), callout("成本与积分", "AI 数据解读和计划调整各自消耗 2 积分，问答消耗 1 积分。积分只限制高成本能力，不阻断基础任务管理。")]
+    story += [
+        Spacer(1, 7),
+        callout("剩余风险", "提示词和模型范围判断不能保证百分之百拦截恶意输入。当前通过后端鉴权、频控、积分预扣、无数据库工具权限和用户确认降低影响；后续若允许模型访问外部资料或执行动作，需要再增加意图分类、权限隔离、输入审查和审计。"),
+        callout("成本与积分", "AI 数据解读和计划调整各自消耗 2 积分，问答消耗 1 积分。积分只限制高成本能力，不阻断基础任务管理；模型调用失败时自动退款。"),
+    ]
     story.append(PageBreak())
 
     story += chapter("10", "AI 密钥安全", "DeepSeek Key 只保存在后端运行环境的 D1 配置表或环境变量中，浏览器始终不会读取完整密钥。")
@@ -685,7 +699,7 @@ def build_story() -> list[Flowable]:
             "管理端只显示“已配置/未配置”和模型名，不向浏览器回传密钥。",
             "所有 AI 请求先经过 `getAuthUser`，未登录用户无法直接调用中转接口。",
             "AI 消耗由服务端原子预扣，模型调用失败时自动退款。",
-            "每用户每分钟最多 6 次、每天最多 30 次 AI 请求，并设置全局限流保护密钥成本。",
+            "每用户每分钟最多 6 次、每天最多 30 次 AI 请求；全局每分钟最多 20 次、每天最多 500 次，保护共享密钥成本。",
             "普通用户不能访问 AI 配置接口；配置修改会写入管理员日志。",
             "环境变量作为后备，仓库只保留 `.dev.vars.example` 模板，`.dev.vars` 被忽略。",
             "如果密钥泄露，管理员可以在线清除；更换密钥不需要修改前端代码。",
