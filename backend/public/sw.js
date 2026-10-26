@@ -1,5 +1,5 @@
 /* finesse · register=product · A=tinted-sage-paper · B=system-sans · C=app-shell · D=feedback-only · E=offline-shell · SOUL=6 SPECTACLE=1 DENSITY=0 */
-const CACHE_NAME = 'yunxu-shell-v2'
+const CACHE_NAME = 'yunxu-shell-v3'
 const APP_SHELL = ['/', '/index.html']
 
 self.addEventListener('install', (event) => {

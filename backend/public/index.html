@@ -32,6 +32,7 @@ h1{font-size:21px;margin:4px 0 2px;text-wrap:balance}h2,h3{text-wrap:balance}h2{
 .seg button{flex:1;border:0;background:none;padding:8px;border-radius:999px;font:inherit;color:var(--mut);cursor:pointer}
 .seg button.on{background:var(--pri);color:var(--on-pri);font-weight:600}
 .bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri);border-radius:9px}
+.day-chart{display:flex;align-items:flex-end;height:170px;padding-top:10px}.day-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}.day-col i{display:block;width:min(30px,72%);min-height:3px;border-radius:7px 7px 3px 3px;background:var(--pri)}.day-col span{font-size:10px;line-height:1;color:var(--mut);white-space:nowrap}
 .chk{width:24px;height:24px;border-radius:50%;border:2px solid var(--pri);background:none;color:var(--on-pri);flex:none;cursor:pointer;font-size:14px;line-height:1}
 .chk.on{background:var(--pri)}
 .task{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.task:last-child{border:0}
@@ -110,6 +111,7 @@ let AI_CFG={configured:false,source:'none',model:'deepseek-chat'};
 let ADMIN_LOGS=[];
 let ADMIN_POINT_LOGS=[];
 let ADMIN_SELECTED_USERS=new Set();
+let ADMIN_BATCH_MODE=false;
 let ADMIN_POINT_USER='all',ADMIN_POINT_RANGE='7';
 let PENDING_IMPORT=null;
 let UNDO_TOAST_TIMER=null;
@@ -269,14 +271,14 @@ function vStats(){
  }else if(range===1){
   h+=`<div class="card"><div class="row"><b class="sp">昨日完成率</b><span class="tag">${Math.round(rate*100)}%</span></div><div class="bar" style="margin-top:10px"><i style="width:${rate*100}%"></i></div><div class="mut" style="margin-top:8px">完成 ${rangeDone.length} / ${rangeTasks.length} 项任务</div></div>`;
  }else{
-  const n=days.length,barW=n>14?6:20,gap=n>14?4:8,chartW=n*(barW+gap)+20;
+  const n=days.length,chartGap=n>14?3:8;
   let bars='';
   days.forEach((d,i)=>{
-   const L=S.tasks.filter(t=>t.date===d),r=L.length?L.filter(t=>t.done).length/L.length:0,x=i*(barW+gap)+10;
-   bars+=`<rect x="${x}" y="${100-r*90}" width="${barW}" height="${Math.max(1,r*90)}" rx="4" fill="var(--pri)" opacity="${L.length?1:.2}"/>`;
-   if(n<=7||i===0||i===n-1||i===Math.floor(n/2))bars+=`<text x="${x+barW/2}" y="116" text-anchor="middle" font-size="10" fill="var(--mut)">${d.slice(5)}</text>`;
+   const L=S.tasks.filter(t=>t.date===d),r=L.length?L.filter(t=>t.done).length/L.length:0;
+   const showLabel=n<=7||i===0||i===n-1||i===Math.floor(n/2);
+   bars+=`<div class="day-col" title="${d}：${L.length?'完成 '+L.filter(t=>t.done).length+' / '+L.length:'无任务'}"><i style="height:${Math.max(2,r*100)}%;opacity:${L.length?1:.2}"></i>${showLabel?`<span>${d.slice(-2)}</span>`:''}</div>`;
   });
-  h+=`<div class="card"><b>${statRange==='30'?'近 30 天':'近 7 天'}完成率</b><div class="mut">${rangeDone.length} / ${rangeTasks.length} · ${Math.round(rate*100)}%</div><svg viewBox="0 0 ${chartW} 124" width="100%">${bars}</svg></div>`;
+  h+=`<div class="card"><b>${statRange==='30'?'近 30 天':'近 7 天'}完成率</b><div class="mut">${rangeDone.length} / ${rangeTasks.length} · ${Math.round(rate*100)}%</div><div class="day-chart" style="gap:${chartGap}px">${bars}</div></div>`;
   if(rangeDone.length){
    const cm={};rangeDone.forEach(t=>{cm[t.cat]=(cm[t.cat]||0)+tm(t.e)-tm(t.s)});const mx=Math.max(...Object.values(cm),1);
    h+=`<div class="card"><b>各类活动时间</b>${Object.keys(cm).map(k=>`<div style="margin-top:8px"><div class="row"><span class="sp">${CAT[k]}</span><span class="mut">${(cm[k]/60).toFixed(1)} 小时</span></div><div class="bar"><i style="width:${cm[k]/mx*100}%"></i></div></div>`).join('')}</div>`;
@@ -286,7 +288,7 @@ function vStats(){
  h+=`<h2>今日复盘</h2><div class="card">${[['done','今日完成情况'],['block','遇到的问题卡点'],['plan','明日优化调整方案']].map(a=>`<label>${a[1]}</label><textarea rows="4" oninput="rv('${a[0]}',this.value)">${esc((S.review[TODAY]||{})[a[0]]||'')}</textarea>`).join('')}</div>`;
  return h}
 function rv(k,v){(S.review[TODAY]=S.review[TODAY]||{})[k]=v;save()}
-async function writeInsightToReview(){if(!AIINS)return;const r=S.review[TODAY]=S.review[TODAY]||{};if((r.done||r.block||r.plan)&&!await confirmSheet('将用 AI 分析覆盖今日复盘的三个字段，继续？','覆盖写入'))return;const findings=(AIINS.findings||[]).map(f=>'· '+f.title+'：'+f.detail).join('\n');r.done='AI 解读：'+(AIINS.summary||'');r.block=findings||'暂无明显卡点';r.plan=AIINS.suggestion||'保持当前节奏，优先完成最重要的一项。';delete r.ai;save();render();toast('已写入今日复盘')}
+async function writeInsightToReview(){if(!AIINS||!AI_READY)return;const r=S.review[TODAY]=S.review[TODAY]||{};if((r.done||r.block||r.plan)&&!await confirmSheet('将用 AI 分析覆盖今日复盘的三个字段，继续？','覆盖写入'))return;const findings=(AIINS.findings||[]).map(f=>'· '+f.title+'：'+f.detail).join('\n');r.done='AI 解读：'+(AIINS.summary||'');r.block=findings||'暂无明显卡点';r.plan=AIINS.suggestion||'保持当前节奏，优先完成最重要的一项。';delete r.ai;save();render();toast('已写入今日复盘')}
 function streak(h){let n=0,d=h.log.includes(TODAY)?TODAY:addDays(TODAY,-1);while(h.log.includes(d)){n++;d=addDays(d,-1)}return n}
 function vMe(){
  return `<h1>我的</h1>${acct()}${shop()}
@@ -399,7 +401,7 @@ function vizCards(){const done=S.tasks.filter(t=>t.done);if(done.length<3)return
  Object.keys(cm).forEach((k,i)=>{const f=cm[k]/tot;arcs+=`<circle cx="50" cy="50" r="${r}" fill="none" stroke="${PAL[i%5]}" stroke-width="16" stroke-dasharray="${c*f} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 50 50)"/>`;off+=c*f;lg+=`<div><span class="sw" style="background:${PAL[i%5]}"></span> ${CAT[k]} ${Math.round(f*100)}%</div>`});
  return `<div class="card"><b>近 35 天完成热力图</b><div class="mut" style="margin-bottom:8px">每格一天，颜色越深完成越多</div><div class="heat">${cells}</div></div><div class="card"><b>时间分配占比</b><div class="row" style="margin-top:8px"><svg width="110" height="110" viewBox="0 0 100 100">${arcs}</svg><div class="sp mut">${lg}</div></div></div>`}
 const back=`<button class="btn ghost sm" onclick="go('me')">← 返回</button>`;
-function seedDefaults(){if(S.tasks.length||S.goals.length||S.habits.length)return;const mk=(o,t,s,e,c,done,p)=>S.tasks.push({id:uid(),title:t,date:addDays(TODAY,o),s,e,pri:p||'medium',cat:c,done});mk(0,'欢迎使用：写下今天最重要的一件事','09:00','09:30','study',false,'high');mk(0,'示例·阅读 20 分钟','20:00','20:20','life',false);mk(0,'示例·散步 30 分钟','18:00','18:30','health',false);S.habits.push({id:uid(),name:'每日复盘',log:[]});S.goals.push({id:uid(),name:'完成第一个成长目标',due:'',created:TODAY,p:0,milestones:[]});save();toast('已为你加载示例数据，可随时编辑或删除')}
+function seedDefaults(){if(S.tasks.length||S.goals.length||S.habits.length)return;const mk=(o,t,s,e,c,done,p)=>S.tasks.push({id:uid(),title:t,date:addDays(TODAY,o),s,e,pri:p||'medium',cat:c,done,rewarded:done});mk(0,'欢迎使用：写下今天最重要的一件事','09:00','09:30','study',true,'high');mk(0,'示例·阅读 20 分钟','20:00','20:20','life',false);mk(0,'示例·散步 30 分钟','18:00','18:30','health',false);S.habits.push({id:uid(),name:'每日复盘',log:[]});S.goals.push({id:uid(),name:'完成第一个成长目标',due:'',created:TODAY,p:0,milestones:[]});save();toast('已为你加载示例数据，可随时编辑或删除')}
 async function clearData(){if(!await confirmSheet('清空本机和服务端的全部计划/成长数据？此操作不可撤销。','确认清空'))return;const empty={tasks:[],goals:[],review:{},habits:[],notes:[],health:{ex:[],diet:[]},wardrobe:[],knowledge:{doneDate:'',readDate:'',favs:[],books:[]},accent:S.accent,greet:S.greet};try{const r=await api('/api/workspace',{method:'PUT',headers:{Authorization:'Bearer '+TOKEN},body:JSON.stringify({baseRev:WS_REV,tasks:[],goals:[],review:{},data:empty})});WS_REV=Number(r.rev)||WS_REV+1;WS_CONFLICT=false;PENDING_CONFLICT=null}catch(e){toast('云端清空失败：'+(e.message||'请稍后重试'));return}LS.removeItem(K);location.reload()}
 /* ---- 真实 AI（Claude）：悬浮助手 + 数据解读 ---- */
 /* AI 统一走后端 /api/ai/*，密钥由服务端管理，前端不保存 key */
@@ -438,15 +440,16 @@ async function sendAI(txt){txt=(txt||$('#ai-in').value||'').trim();if(!txt||aiBu
  catch(e){AIM.push({r:'ai',t:e&&e.message?e.message:'AI 暂时不可用，请稍后再试（本次不扣积分）。'})}
  aiBusy=false;drawAI()}
 function addAIDraft(i){const m=AIM[i];if(!m||m.added)return;m.d.forEach(t=>{const c=Object.assign({},t);delete c.why;delete c.note;S.tasks.push(c)});m.added=true;save();drawAI();render();toast('已加入 '+m.d.length+' 项')}
-let AIINS=null,insBusy=false;
-function aiCard(){if(S.tasks.length<3||!S.tasks.some(t=>t.done))return '';return `<div class="card"><div class="row"><b class="sp">✨ AI 数据解读 <span class="tag">AI</span></b><button class="btn sm" onclick="runInsight()">${AIINS?'重新解读':'解读我的数据'}</button></div><div id="ai-ins">${insHtml()}</div>${AIINS?'<button class="btn sm" style="margin-top:8px" onclick="writeInsightToReview()">写入今日复盘</button>':''}<div class="row" style="margin-top:6px"><div class="mut sp">AI 可能有误，请以图表为准。</div>${tip('只向 AI 发送完成率、时间分配和冲突等统计汇总，不发送任务标题。')}</div></div>`}
+let AIINS=null,AI_READY=false,insBusy=false;
+function syncAiWriteButton(){const button=$('#ai-write-review');if(button)button.style.display=AI_READY?'inline-flex':'none'}
+function aiCard(){if(S.tasks.length<3||!S.tasks.some(t=>t.done))return '';return `<div class="card"><div class="row"><b class="sp">✨ AI 数据解读 <span class="tag">AI</span></b><button class="btn sm" onclick="runInsight()">${AIINS?'重新解读':'解读我的数据'}</button></div><div id="ai-ins">${insHtml()}</div><button id="ai-write-review" class="btn sm" style="margin-top:8px;display:${AI_READY?'inline-flex':'none'}" onclick="writeInsightToReview()">写入今日复盘</button><div class="row" style="margin-top:6px"><div class="mut sp">AI 可能有误，请以图表为准。</div>${tip('只向 AI 发送完成率、时间分配和冲突等统计汇总，不发送任务标题。')}</div></div>`}
 function insHtml(){if(insBusy)return '<div class="mut" style="margin-top:8px">分析中…</div>';if(!AIINS)return '';return `<div style="margin-top:8px">${esc(AIINS.summary||'')}</div>`+(Array.isArray(AIINS.findings)?AIINS.findings:[]).slice(0,4).map(f=>`<div class="card soft" style="margin:8px 0 0"><b>${esc(f.title||'')}</b><div class="mut">${esc(f.detail||'')}</div></div>`).join('')+(AIINS.suggestion?`<div style="margin-top:8px">👉 ${esc(AIINS.suggestion)}</div>`:'')}
-async function runInsight(){if(insBusy)return;if(S.pts<2){AIINS={summary:'积分不足：AI 数据解读需要 2 积分。'};if($('#ai-ins'))$('#ai-ins').innerHTML=insHtml();return}insBusy=true;const box=()=>$('#ai-ins');if(box())box().innerHTML=insHtml();
+async function runInsight(){if(insBusy)return;if(S.pts<2){AIINS={summary:'积分不足：AI 数据解读需要 2 积分。'};AI_READY=false;syncAiWriteButton();if($('#ai-ins'))$('#ai-ins').innerHTML=insHtml();return}insBusy=true;AI_READY=false;syncAiWriteButton();const box=()=>$('#ai-ins');if(box())box().innerHTML=insHtml();
  const days=[];for(let i=6;i>=0;i--){const d=addDays(TODAY,-i),L=S.tasks.filter(t=>t.date===d);days.push({date:d,total:L.length,done:L.filter(t=>t.done).length})}
  const cm={};S.tasks.filter(t=>t.done).forEach(t=>{cm[CAT[t.cat]]=(cm[CAT[t.cat]]||0)+tm(t.e)-tm(t.s)});
  const fc=firstConflict(),pay={last7days:days,doneMinutesByCategory:cm,totalTasks:S.tasks.length,upcomingConflictDays:fc?[fc.d]:[]};
- try{const r=await api('/api/ai/analyze',{method:'POST',body:JSON.stringify({payload:pay})});AIINS={summary:r.summary||'',findings:r.findings||[],suggestion:r.suggestion||''};if(typeof r.points==='number'){S.pts=r.points;saveLocal()}}catch(e){AIINS={summary:e&&e.message?e.message:'AI 数据解读暂时不可用，请稍后再试。'}}
- insBusy=false;if(box())box().innerHTML=insHtml()}
+ try{const r=await api('/api/ai/analyze',{method:'POST',body:JSON.stringify({payload:pay})});AIINS={summary:r.summary||'',findings:r.findings||[],suggestion:r.suggestion||''};AI_READY=true;if(typeof r.points==='number'){S.pts=r.points;saveLocal()}}catch(e){AIINS={summary:e&&e.message?e.message:'AI 数据解读暂时不可用，请稍后再试。'};AI_READY=false}
+ insBusy=false;if(box())box().innerHTML=insHtml();syncAiWriteButton()}
 /* ---- 账号 / 积分 / 健康 / 穿搭 / 管理端 ---- */
 const users=()=>{try{return JSON.parse(LS.getItem('yunduo_users'))||[]}catch(e){return[]}},saveUsers=u=>{try{LS.setItem('yunduo_users',JSON.stringify(u))}catch(e){}};
 function loadS(){
@@ -506,8 +509,9 @@ async function renderAdmin(){$('#nav').innerHTML='';$('#main').innerHTML=loading
  const selectable=U.filter(u=>u.role!=='admin');
  ADMIN_SELECTED_USERS=new Set([...ADMIN_SELECTED_USERS].filter(name=>selectable.some(u=>u.username===name)));
  const allSelected=selectable.length>0&&selectable.every(u=>ADMIN_SELECTED_USERS.has(u.username));
- let rows=U.map(u=>`<div class='card'><div class='row'>${u.role==='admin'?'<span style="width:20px"></span>':`<input type="checkbox" data-u="${esc(u.username)}" ${ADMIN_SELECTED_USERS.has(u.username)?'checked':''} onchange="toggleAdminUserSelection(this.dataset.u,this.checked)" aria-label="选择用户 ${esc(u.username)}" style="width:20px;min-height:20px;flex:none">`}<b class='sp'>${esc(u.username)}${u.role==='admin'?" <span class='tag'>管理员</span>":''}${u.disabled?" <span class='tag h'>已禁用</span>":''}</b><span class='mut'>注册 ${fmtServerTime(u.created_at)}</span></div><div class='mut'>积分 ${u.points||0} · 最近登录 ${fmtServerTime(u.last_login)}</div><div class='row' style='margin-top:8px'><button class='btn ghost sm' data-i=${esc(u.username)} onclick=grantSheet(this.dataset.i)>发放积分</button>${u.role==='admin'?'':`<button class='btn ghost sm' data-i=${esc(u.username)} onclick=toggleUser(this.dataset.i,${u.disabled?1:0})>${u.disabled?'启用':'禁用'}</button><button class='btn ghost sm' data-i=${esc(u.username)} onclick=delUser(this.dataset.i)>删除</button>`}</div></div>`).join('');
- const userToolbar=selectable.length?`<div class="row" style="margin:8px 0"><button class="btn ghost sm" onclick="selectAllAdminUsers()">${allSelected?'取消全选':'全选普通用户'}</button><span class="mut sp admin-selected-count">已选择 ${ADMIN_SELECTED_USERS.size} 人</span><button class="btn sm" ${ADMIN_SELECTED_USERS.size?'':'disabled'} onclick="batchDeleteUsers()">批量删除</button></div>`:'';
+ if(!selectable.length&&ADMIN_BATCH_MODE){ADMIN_BATCH_MODE=false;ADMIN_SELECTED_USERS.clear()}
+ let rows=U.map(u=>{const selectableUser=u.role!=='admin'&&ADMIN_BATCH_MODE;const checkbox=selectableUser?`<input type="checkbox" data-u="${esc(u.username)}" ${ADMIN_SELECTED_USERS.has(u.username)?'checked':''} onchange="toggleAdminUserSelection(this.dataset.u,this.checked)" aria-label="选择用户 ${esc(u.username)}" style="width:20px;min-height:20px;flex:none">`:'';const actions=ADMIN_BATCH_MODE?`<div class="mut">${selectableUser?'勾选后可批量删除':'管理员账号不参与批量操作'}</div>`:`<button class='btn ghost sm' data-i=${esc(u.username)} onclick=grantSheet(this.dataset.i)>发放积分</button>${u.role==='admin'?'':`<button class='btn ghost sm' data-i=${esc(u.username)} onclick=toggleUser(this.dataset.i,${u.disabled?1:0})>${u.disabled?'启用':'禁用'}</button><button class='btn ghost sm' data-i=${esc(u.username)} onclick=delUser(this.dataset.i)>删除</button>`}`;return `<div class='card'><div class='row'>${checkbox}<b class='sp'>${esc(u.username)}${u.role==='admin'?" <span class='tag'>管理员</span>":''}${u.disabled?" <span class='tag h'>已禁用</span>":''}</b><span class='mut'>注册 ${fmtServerTime(u.created_at)}</span></div><div class='mut'>积分 ${u.points||0} · 最近登录 ${fmtServerTime(u.last_login)}</div><div class='row' style='margin-top:8px'>${actions}</div></div>`}).join('');
+ const userToolbar=selectable.length?(ADMIN_BATCH_MODE?`<div class="row" style="margin:8px 0"><button class="btn ghost sm" onclick="selectAllAdminUsers()">${allSelected?'取消全选':'全选普通用户'}</button><span class="mut sp admin-selected-count">已选择 ${ADMIN_SELECTED_USERS.size} 人</span><button class="btn sm" ${ADMIN_SELECTED_USERS.size?'':'disabled'} onclick="batchDeleteUsers()">删除所选</button><button class="btn ghost sm" onclick="toggleAdminBatchMode(false)">退出批量</button></div>`:`<div class="row" style="margin:8px 0"><span class="mut sp">需要一次清理多个测试账号时使用批量模式</span><button class="btn ghost sm" onclick="toggleAdminBatchMode(true)">批量管理</button></div>`):'';
  rows=userToolbar+rows;
  const cfgText=AI_CFG.source==='environment'?'环境变量已配置':AI_CFG.configured?'中转服务已配置':'未配置';
  const actionNames={grant_points:'发放积分',disable_user:'禁用用户',enable_user:'启用用户',delete_user:'删除用户',ai_config_update:'更新 AI 配置'};
@@ -534,9 +538,10 @@ function adminPointSectionInner(){
  return `<div class="row"><label class="sp" style="margin:0">用户</label><select id="admin-point-user" onchange="setAdminPointFilter('user',this.value)" style="max-width:150px"><option value="all">全部用户</option>${users.map(name=>`<option value="${esc(name)}" ${ADMIN_POINT_USER===name?'selected':''}>${esc(name)}</option>`).join('')}</select></div><div class="seg" style="margin-top:10px">${ranges.map(item=>`<button class="${ADMIN_POINT_RANGE===item[0]?'on':''}" onclick="setAdminPointFilter('range','${item[0]}')">${item[1]}</button>`).join('')}</div><div id="admin-point-logs">${adminPointRowsInner()}</div>`;
 }
 function setAdminPointFilter(kind,value){if(kind==='user')ADMIN_POINT_USER=value||'all';else ADMIN_POINT_RANGE=['today','7','30','all'].includes(value)?value:'7';const logs=$('#admin-point-logs'),select=$('#admin-point-user');if(logs)logs.innerHTML=adminPointRowsInner();document.querySelectorAll('#main .seg button').forEach(button=>{const label=button.textContent;const active=(ADMIN_POINT_RANGE==='today'&&label==='今天')||(ADMIN_POINT_RANGE==='7'&&label==='近7天')||(ADMIN_POINT_RANGE==='30'&&label==='近30天')||(ADMIN_POINT_RANGE==='all'&&label==='全部');if(button.closest('#main')&&['今天','近7天','近30天','全部'].includes(label))button.classList.toggle('on',active)});if(select)select.value=ADMIN_POINT_USER}
-function toggleAdminUserSelection(username,checked){if(!username)return;if(checked)ADMIN_SELECTED_USERS.add(username);else ADMIN_SELECTED_USERS.delete(username);const label=document.querySelector('#main .admin-selected-count');if(label)label.textContent='已选择 '+ADMIN_SELECTED_USERS.size+' 人';const button=[...document.querySelectorAll('#main button')].find(item=>item.textContent==='批量删除');if(button)button.disabled=!ADMIN_SELECTED_USERS.size}
+function toggleAdminBatchMode(enabled){ADMIN_BATCH_MODE=Boolean(enabled);if(!ADMIN_BATCH_MODE)ADMIN_SELECTED_USERS.clear();renderAdmin()}
+function toggleAdminUserSelection(username,checked){if(!username)return;if(checked)ADMIN_SELECTED_USERS.add(username);else ADMIN_SELECTED_USERS.delete(username);const label=document.querySelector('#main .admin-selected-count');if(label)label.textContent='已选择 '+ADMIN_SELECTED_USERS.size+' 人';const button=[...document.querySelectorAll('#main button')].find(item=>item.textContent==='删除所选');if(button)button.disabled=!ADMIN_SELECTED_USERS.size}
 function selectAllAdminUsers(){const names=[...document.querySelectorAll('#main input[type="checkbox"][data-u]')].map(input=>input.dataset.u);const all=names.length&&names.every(name=>ADMIN_SELECTED_USERS.has(name));ADMIN_SELECTED_USERS=all?new Set():new Set(names);renderAdmin()}
-async function batchDeleteUsers(){const names=[...ADMIN_SELECTED_USERS];if(!names.length)return toast('请先选择用户');if(!await confirmSheet('确定删除所选 '+names.length+' 个普通用户？该操作不可恢复。','批量删除'))return;try{const result=await api('/api/admin/users',{method:'DELETE',body:JSON.stringify({usernames:names})});ADMIN_SELECTED_USERS.clear();toast('已删除 '+(result.deleted||[]).length+' 个用户');renderAdmin()}catch(e){toast(e.message||'批量删除失败')}}
+async function batchDeleteUsers(){const names=[...ADMIN_SELECTED_USERS];if(!names.length)return toast('请先选择用户');if(!await confirmSheet('确定删除所选 '+names.length+' 个普通用户？该操作不可恢复。','批量删除'))return;try{const result=await api('/api/admin/users',{method:'DELETE',body:JSON.stringify({usernames:names})});ADMIN_SELECTED_USERS.clear();ADMIN_BATCH_MODE=false;toast('已删除 '+(result.deleted||[]).length+' 个用户');renderAdmin()}catch(e){toast(e.message||'批量删除失败')}}
 async function saveKey(){if(ROLE!=='admin')return;const k=$('#k-k').value.trim(),m=$('#k-m').value.trim()||'deepseek-chat';if(k&&!/^sk-[\w-]{10,}$/.test(k))return toast('密钥格式不对');try{AI_CFG=await api('/api/admin/ai-config',{method:'PUT',body:JSON.stringify({apiKey:k,model:m})});renderAdmin();toast('已保存到中转服务器')}catch(e){toast(e.message||'保存失败')}}
 async function clearKey(){if(ROLE!=='admin'||!await confirmSheet('清除中转服务器中的 DeepSeek Key？','清除 Key'))return;try{AI_CFG=await api('/api/admin/ai-config',{method:'PUT',body:JSON.stringify({clear:true,model:AI_CFG.model})});renderAdmin();toast('已清除中转 Key')}catch(e){toast(e.message||'清除失败')}}
 async function toggleUser(name,current){const disabled=!Number(current);try{await api('/api/admin/users/'+encodeURIComponent(name),{method:'POST',body:JSON.stringify({disabled})});toast(disabled?'已禁用 '+name:'已启用 '+name);renderAdmin()}catch(e){toast(e.message||'操作失败')}}
@@ -827,7 +832,7 @@ function setSyncState(t){const el=$('#sync-state');if(!el)return;clearTimeout(SY
 function backupLocal(name){try{LS.setItem('yunduo_backup_'+name+'_'+Date.now(),JSON.stringify(S))}catch(e){}}
 function scheduleSync(){if(WS_CONFLICT||ROLE!=='user'||!TOKEN)return;if(PENDING_CONFLICT&&PENDING_CONFLICT.autoApplied){PENDING_CONFLICT=null;setSyncState('云端已同步');hideToast()}if(OFFLINE_MODE){setSyncState('离线 · 修改已保存在本机');return}if(WS_TIMER)clearTimeout(WS_TIMER);WS_TIMER=setTimeout(()=>{WS_TIMER=null;syncWorkspace()},800)}
 function snapshotData(){const d={...S};delete d.pts;delete d.ptlog;delete d.aiUse;return d}
-function applyCloud(r){const hasData=r.data&&typeof r.data==='object'&&Object.keys(r.data).length>0;if(hasData){const d={...r.data};delete d.pts;delete d.ptlog;Object.assign(S,d)}else{S.tasks=Array.isArray(r.tasks)?r.tasks:[];S.goals=Array.isArray(r.goals)?r.goals:[];S.review=(r.review&&typeof r.review==='object')?r.review:{}}}
+function applyCloud(r){if(Array.isArray(r.tasks))S.tasks=r.tasks;if(Array.isArray(r.goals))S.goals=r.goals;if(r.review&&typeof r.review==='object')S.review=r.review;if(r.data&&typeof r.data==='object'){const d={...r.data};delete d.pts;delete d.ptlog;delete d.aiUse;Object.assign(S,d)}}
 async function syncWorkspace(){
  if(WS_CONFLICT)return;
  if(ROLE!=='user'||!TOKEN)return;

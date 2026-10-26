@@ -716,6 +716,54 @@ async function main() {
   await client.evaluate("window.__e2eAdjustCleanup(); true")
   console.log('✓ AI 调整建议复制、确认与云序助手同步')
 
+  const insightWrite = await client.evaluate(`
+    (async () => {
+      const original = {
+        api, points: S.pts, tasks: S.tasks, review: S.review[TODAY],
+        aiins: AIINS, ready: AI_READY, view
+      };
+      S.tasks = [
+        { id: 'ai1', title: 'AI 任务 1', date: TODAY, s: '08:00', e: '08:30', done: true, cat: 'study' },
+        { id: 'ai2', title: 'AI 任务 2', date: TODAY, s: '09:00', e: '09:30', done: false, cat: 'study' },
+        { id: 'ai3', title: 'AI 任务 3', date: addDays(TODAY, -1), s: '10:00', e: '10:30', done: false, cat: 'health' }
+      ];
+      S.pts = 10;
+      S.review[TODAY] = {};
+      AIINS = null;
+      AI_READY = false;
+      api = async () => ({
+        summary: '最近执行稳定，但仍有任务待完成。',
+        findings: [{ title: '完成率偏低', detail: '继续减少并行任务。' }],
+        suggestion: '明天只安排三个核心任务。',
+        points: 8
+      });
+      view = 'stats';
+      render();
+      await runInsight();
+      const button = document.querySelector('#ai-write-review');
+      const visible = getComputedStyle(button).display !== 'none';
+      await writeInsightToReview();
+      const review = S.review[TODAY] || {};
+      const wrote = review.done?.includes('最近执行稳定') &&
+        review.block?.includes('完成率偏低') &&
+        review.plan?.includes('三个核心任务');
+      api = original.api;
+      S.pts = original.points;
+      S.tasks = original.tasks;
+      S.review[TODAY] = original.review;
+      AIINS = original.aiins;
+      AI_READY = original.ready;
+      view = original.view;
+      render();
+      return { visible, wrote };
+    })()
+  `)
+  assert(
+    insightWrite.visible && insightWrite.wrote,
+    `移动端 AI 写入复盘按钮或写入逻辑失败：${JSON.stringify(insightWrite)}`,
+  )
+  console.log('✓ AI 分析后写入今日复盘')
+
   const goalCheck = await client.evaluate(`
     (() => {
       S.goals = [{
@@ -748,6 +796,35 @@ async function main() {
     '长期目标自动进度或截止日期计算失败',
   )
   console.log('✓ 长期任务关联、里程碑与时间进度')
+
+  const cloudMerge = await client.evaluate(`
+    (() => {
+      const original = { tasks: S.tasks, goals: S.goals, review: S.review, notes: S.notes };
+      S.tasks = [];
+      S.goals = [];
+      S.review = {};
+      S.notes = [];
+      applyCloud({
+        tasks: [{ id: 'cloud-task', title: '云端任务', date: TODAY, s: '12:00', e: '12:30', done: false, cat: 'study' }],
+        goals: [{ id: 'cloud-goal', name: '云端目标', created: TODAY, milestones: [] }],
+        review: { [TODAY]: { done: '云端复盘' } },
+        data: { notes: [{ id: 'cloud-note', text: '云端灵感', d: TODAY }] }
+      });
+      const result = {
+        task: S.tasks.some(item => item.id === 'cloud-task'),
+        goal: S.goals.some(item => item.id === 'cloud-goal'),
+        review: S.review[TODAY]?.done === '云端复盘',
+        data: S.notes.some(item => item.id === 'cloud-note')
+      };
+      Object.assign(S, original);
+      return result;
+    })()
+  `)
+  assert(
+    cloudMerge.task && cloudMerge.goal && cloudMerge.review && cloudMerge.data,
+    `云端合并丢失顶层数据：${JSON.stringify(cloudMerge)}`,
+  )
+  console.log('✓ 云端任务、目标、复盘与扩展数据完整合并')
 
   const singleDayStats = await client.evaluate(`
     (() => {
@@ -785,6 +862,53 @@ async function main() {
     `单日复盘展示了不合适的图表：${JSON.stringify(singleDayStats)}`,
   )
   console.log('✓ 单日复盘使用紧凑展示')
+
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+  await client.evaluate(`
+    (() => {
+      const original = { tasks: S.tasks, view, statRange };
+      S.tasks = [
+        { id: 'desktop-1', title: '完成任务 1', date: TODAY, s: '08:00', e: '08:30', done: true, cat: 'study' },
+        { id: 'desktop-2', title: '完成任务 2', date: addDays(TODAY, -1), s: '09:00', e: '09:30', done: true, cat: 'life' },
+        { id: 'desktop-3', title: '未完成任务', date: addDays(TODAY, -2), s: '10:00', e: '10:30', done: false, cat: 'health' }
+      ];
+      statRange = '7';
+      view = 'stats';
+      render();
+      window.__e2eDesktopStatsCleanup = () => {
+        S.tasks = original.tasks;
+        view = original.view;
+        statRange = original.statRange;
+        render();
+      };
+      return true;
+    })()
+  `)
+  const desktopChart = await client.evaluate(`
+    (() => {
+      const chart = document.querySelector('#main .day-chart');
+      const rect = chart?.getBoundingClientRect();
+      return { height: rect?.height || 0, width: rect?.width || 0 };
+    })()
+  `)
+  assert(
+    desktopChart.height > 0 && desktopChart.height <= 190,
+    `桌面端趋势图高度失控：${JSON.stringify(desktopChart)}`,
+  )
+  await captureScreenshot('09-桌面复盘.png')
+  await client.evaluate("window.__e2eDesktopStatsCleanup(); true")
+  await client.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  })
+  console.log('✓ 桌面端复盘图表高度')
 
   const importCheck = await client.evaluate(`
     (() => {
@@ -1162,14 +1286,19 @@ async function main() {
   const bulkSuffix = Date.now().toString(36).slice(-4);
   const bulkUsers = [`bulk_${bulkSuffix}_1`, `bulk_${bulkSuffix}_2`];
   for (const [index, name] of bulkUsers.entries()) {
-    const created = await fetchJson(`http://127.0.0.1:${port}/api/register`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'CF-Connecting-IP': `203.0.113.${20 + index}`,
-      },
-      body: JSON.stringify({ username: name, password: 'BulkPass-123' }),
-    });
+    let created;
+    try {
+      created = await fetchJson(`http://127.0.0.1:${port}/api/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': `203.0.113.${20 + index}`,
+        },
+        body: JSON.stringify({ username: name, password: 'BulkPass-123' }),
+      });
+    } catch (error) {
+      throw new Error(`${error.message}\nSERVER LOG:\n${serverOutput.slice(-3000)}`)
+    }
     assert(created.response.ok, `批量删除测试用户创建失败：${name}`);
   }
 
@@ -1203,6 +1332,13 @@ async function main() {
       setAdminPointFilter('user', filterUser);
       setAdminPointFilter('range', 'all');
       const pointText = document.querySelector('#admin-point-logs')?.innerText || '';
+      const normalNoCheckboxes = document.querySelectorAll('#main input[data-u]').length === 0 &&
+        document.querySelector('#main').innerText.includes('批量管理');
+      ADMIN_BATCH_MODE = true;
+      await renderAdmin();
+      await new Promise(resolve => setTimeout(resolve, 200));
+      const batchMode = document.querySelectorAll('#main input[data-u]').length >= 2 &&
+        document.querySelector('#main').innerText.includes('退出批量');
       ADMIN_SELECTED_USERS = new Set(${JSON.stringify(bulkUsers)});
       const deletion = batchDeleteUsers();
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -1219,6 +1355,8 @@ async function main() {
           document.querySelectorAll('#main .seg button').length >= 4,
         pointFiltered: filterUser === 'all' || pointText.includes(filterUser),
         pointGrouped: Boolean(document.querySelector('.admin-point-date')),
+        normalNoCheckboxes,
+        batchMode,
         bulkDeleted: ${JSON.stringify(bulkUsers)}.every(
           name => !(usersAfterDelete.users || []).some(user => user.username === name),
         ),
@@ -1254,8 +1392,12 @@ async function main() {
       pointFilter: admin.pointFilter,
       pointFiltered: admin.pointFiltered,
       pointGrouped: admin.pointGrouped,
+      normalNoCheckboxes: admin.normalNoCheckboxes,
+      batchMode: admin.batchMode,
     })}`,
   )
+  assert(admin.normalNoCheckboxes, '普通用户列表默认不应显示勾选框')
+  assert(admin.batchMode, '管理员批量管理模式未正确显示')
   assert(admin.bulkDeleted, '管理员批量删除用户失败')
 
   const logs = await fetchJson(`http://127.0.0.1:${port}/api/admin/logs`, {

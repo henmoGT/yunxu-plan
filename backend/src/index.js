@@ -1,10 +1,6 @@
 import { register } from "./api/register.js";
 import { login } from "./api/login.js";
 import {
-  getAuthUser as getAuthUserBase,
-  getToken as getTokenBase,
-} from "./utils/auth.js";
-import {
   deleteUser,
   deleteUsers,
   grantPoints,
@@ -57,25 +53,37 @@ function authJson(request, data, init = {}) {
   });
 }
 
-function requestWithCookieAuth(request) {
-  const authorization = request.headers.get("Authorization") || "";
-  if (/^Bearer\s+[a-f0-9]{64}$/i.test(authorization)) return request;
-  const token =
-    (request.headers.get("Cookie") || "").match(
-      /(?:^|;\s*)yunxu_session=([a-f0-9]{64})(?:;|$)/i,
-    )?.[1];
-  if (!token) return request;
-  const headers = new Headers(request.headers);
-  headers.set("Authorization", `Bearer ${token}`);
-  return new Request(request, { headers });
-}
-
 function getToken(request) {
-  return getTokenBase(requestWithCookieAuth(request));
+  const authorization = request.headers.get("Authorization") || "";
+  const bearer = authorization.match(/^Bearer\s+([a-f0-9]{64})$/i);
+  if (bearer) return bearer[1];
+  const cookie = request.headers.get("Cookie") || "";
+  return (
+    cookie.match(/(?:^|;\s*)yunxu_session=([a-f0-9]{64})(?:;|$)/i)?.[1] ||
+    null
+  );
 }
 
-function getAuthUser(request, env) {
-  return getAuthUserBase(requestWithCookieAuth(request), env);
+async function getAuthUser(request, env) {
+  const token = getToken(request);
+  if (!token) return null;
+  const result = await env.yunxu_db
+    .prepare(
+      `SELECT users.id, users.username, users.role, users.points, users.disabled
+       FROM sessions
+       JOIN users ON users.id = sessions.user_id
+       WHERE sessions.token = ?
+         AND sessions.created_at > datetime('now', '-7 days')`,
+    )
+    .bind(token)
+    .first();
+  if (!result || result.disabled) return null;
+  return {
+    id: result.id,
+    username: result.username,
+    role: result.role,
+    points: result.points,
+  };
 }
 
 function aiFailure(error) {
