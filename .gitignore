@@ -10,5 +10,6 @@ node_modules/
 .DS_Store
 cloudflared.exe
 output/backups/
+output/submission/
 tmp/
 __pycache__/

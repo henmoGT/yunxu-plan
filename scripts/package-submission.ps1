@@ -57,6 +57,10 @@ Copy-Item -LiteralPath (Join-Path $outputRoot "pdf\云序计划-技术文档.pdf
 Copy-Item -LiteralPath (Join-Path $outputRoot "pdf\云序计划-评委使用说明.pdf") -Destination (Join-Path $guideDir "云序计划-评委使用说明.pdf") -Force
 Copy-Item -LiteralPath (Resolve-Path $VideoPath).Path -Destination (Join-Path $videoDir "云序计划-演示视频.mp4") -Force
 Copy-Item -LiteralPath (Resolve-Path $TeamInfoPath).Path -Destination (Join-Path $staging "团队与评审信息.txt") -Force
+$subtitlePath = Join-Path $outputRoot "video\云序计划-字幕.srt"
+if (Test-Path -LiteralPath $subtitlePath) {
+  Copy-Item -LiteralPath $subtitlePath -Destination (Join-Path $videoDir "云序计划-字幕.srt") -Force
+}
 
 $gitLogPath = Join-Path $sourceDir "Git提交记录.txt"
 git -C $root log --date=iso --pretty=format:"%h  %ad  %s" | Set-Content -LiteralPath $gitLogPath -Encoding UTF8
@@ -73,7 +77,7 @@ $manifest = @(
   "目录说明：",
   "01-源代码：正式项目源码、README、环境变量模板和 Git 提交记录",
   "02-技术文档：比赛要求的 PDF 技术文档",
-  "03-演示视频：5-8 分钟 1080p MP4",
+  "03-演示视频：5-8 分钟 1080p MP4，附带可选 SRT 字幕",
   "04-评委说明：评审体验路径和常见问题",
   "团队与评审信息.txt：团队信息、演示地址和测试账号",
   "",
